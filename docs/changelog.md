@@ -1,8 +1,11 @@
 # Changelog
 
-## 2026-11-02 - Inicialización
-- Creado repositorio Keel-core
+## 2026-11-02 - Initialization
+- Created Keel-core repository
 - Bootstrap AGENTS.md, README.md, .gitignore, LICENSE Apache 2.0
 - Docs: context, roadmap, changelog
-- Estructura inicial para 4 dominios
-- Ecosistema: Keel-core → xms-keel (estable) / coltman-keel (moderno)
+- Initial structure for 4 domains
+- Ecosystem: Keel-core → xms-keel (stable) / coltman-keel (modern)
+
+## 2026-11-02 - Documentation English
+- Translated all documentation and artifacts to English

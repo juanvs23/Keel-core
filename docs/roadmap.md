@@ -1,49 +1,49 @@
 # Roadmap
 
-## Distribución
-- Keel-core → estable, Apache 2.0
-- xms-keel → downstream estable, solo releases
-- coltman-keel → downstream moderno, Apache 2.0, features recientes
+## Distribution
+- Keel-core → stable, Apache 2.0
+- xms-keel → stable downstream, releases only
+- coltman-keel → modern downstream, Apache 2.0, recent features
 
-## Fase 0 - Núcleo
-- [ ] Núcleo general 700-900 tokens
-- [ ] Núcleo proyecto desarrollo completo
-- [ ] Medir tokens con /cost antes/después
+## Phase 0 - Core
+- [ ] Global core 700-900 tokens
+- [ ] Complete development project core
+- [ ] Measure tokens with /cost before/after
 
-## Fase 1 - Claude Code
+## Phase 1 - Claude Code
 - [ ] Skills: risk-review, odd-track
-- [ ] Agentes: executor-light, executor, explorer, reviewer-risk
-- [ ] Instalador npx para escribir bloques en ~/.claude
+- [ ] Agents: executor-light, executor, explorer, reviewer-risk
+- [ ] npx installer to write blocks in ~/.claude
 
-## Fase 2 - Codex
-- [ ] Adaptar formato AGENTS.md
-- [ ] Verificar skills bajo demanda
+## Phase 2 - Codex
+- [ ] Adapt AGENTS.md format
+- [ ] Verify on-demand skills
 
-## Fase 3 - OpenCode
-- [ ] Agent por defecto propio
-- [ ] Migrar sdd-* si aplica
+## Phase 3 - OpenCode
+- [ ] Own default agent
+- [ ] Migrate sdd-* if applicable
 
-## Fase 4 - Pi
-- [ ] Integración Engram directa sin gentle-engram
-- [ ] Agentes Pi
+## Phase 4 - Pi
+- [ ] Direct Engram integration without gentle-engram
+- [ ] Pi agents
 
-## Skills por dominio
-### Governanza IA
+## Skills by Domain
+### AI Governance
 - policy-check
 - decision-ledger
 - remote-auth
 
-### Buenas prácticas
+### Best Practices
 - dev-rules-core
 - odd-minimal
 - work-unit-commits
 
-### Seguridad
+### Security
 - sec-review-playbook
 - pentest-web
 - pentest-auth
 - pentest-api
 
-### Agentes avanzados
+### Advanced Agents
 - loop-runner
 - verifier

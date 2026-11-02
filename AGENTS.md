@@ -2,34 +2,34 @@
 
 ## Stack
 - Harness: Claude Code, OpenCode, Codex, Pi
-- Memoria: Engram
+- Memory: Engram
 - Docs: Context7, CodeGraph
-- Lenguaje de artefactos: English
-- Conversación: español
+- Artifact language: English
+- Conversation language: Spanish
 
-## Reglas del proyecto
-1. Pensar antes de crear: ¿hace falta?, ¿ya existe?
-2. Tokens primero: núcleo mínimo, resto bajo demanda
-3. Seguridad por defecto: autorización explícita para pentest y remoto
-4. No mentir en docs: actualizar docs en mismo work unit
-5. Evidencia inmutable: test fails = defecto, no maquillar resultado
+## Project Rules
+1. Think before creating: does it need to exist? does it already exist?
+2. Tokens first: minimal core, rest on demand
+3. Security by default: explicit authorization for pentest and remote
+4. Docs must not lie: update docs in same work unit
+5. Immutable evidence: test fails = defect, do not mask results
 
-## Dominios
-- governanza-ia/
-- buenas-practicas-desarrollo/
-- seguridad-pentesting/
-- agentes-desarrollo-avanzados/
+## Domains
+- ai-governance/
+- best-practices-development/
+- security-pentesting/
+- advanced-development-agents/
 
-## Convenciones
-- Commits convencionales
-- Skills `gentle-ai-*` son específicas de repo; skills sin prefijo son portables
-- Skills se cargan ANTES de escribir código
+## Conventions
+- Conventional commits
+- Skills `gentle-ai-*` are repo-specific; unprefixed skills are portable
+- Skills are loaded BEFORE writing code
 
-## Delegación
-- Executor ligero: Haiku para tareas mecánicas
-- Executor: Sonnet para implementación
-- Explorer: solo lectura
-- Reviewer-risk: solo lectura, activado por Risk:
+## Delegation
+- Light executor: Haiku for mechanical tasks
+- Executor: Sonnet for implementation
+- Explorer: read-only
+- Reviewer-risk: read-only, activated by Risk:
 
 ## Harness targets
 Claude Code: `~/.claude/skills/`, `~/.claude/agents/`

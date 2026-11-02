@@ -1,29 +1,29 @@
-# Contexto del proyecto
+# Project Context
 
-## Propósito
-Keel-core reemplaza la carga masiva de gentle-ai ~24k tokens por un sistema modular bajo demanda con presupuesto de tokens claro.
+## Purpose
+Keel-core replaces the massive gentle-ai load of ~24k tokens with an on-demand modular system with clear token budget.
 
-## Ecosistema
-- Keel-core: core Apache 2.0, estable y modular
-- xms-keel: downstream estable XPERIENCE, recibe solo releases estables
-- coltman-keel: downstream moderno Apache 2.0, recibe features recientes
+## Ecosystem
+- Keel-core: Apache 2.0 stable modular core
+- xms-keel: XPERIENCE stable downstream, receives only stable releases
+- coltman-keel: modern downstream Apache 2.0, receives recent features
 
-## Estructura de dominio
-- **Governanza de IA**: decisiones cross-project, ledger de feedback, autorización remota, compliance
-- **Buenas prácticas y desarrollo**: reglas dev-governance condensadas, ODD mínimo, work unit commits
-- **Seguridad y pentesting**: playbooks por tipo con autorización explícita y evidencia en tests/
-- **Agentes avanzados**: tiering de modelos, loops acotados, revisores de riesgo
+## Domain Structure
+- **AI Governance**: cross-project decisions, feedback ledger, remote authorization, compliance
+- **Best Practices and Development**: condensed dev-governance rules, minimal ODD, work unit commits
+- **Security and Pentesting**: playbooks by type with explicit authorization and evidence in tests/
+- **Advanced Agents**: model tiering, bounded loops, risk reviewers
 
-## Vocabulario
-- Núcleo global: siempre activo
-- Núcleo proyecto: @import por repo
-- Skill bajo demanda: se carga al invocarse
-- Risk: línea de riesgo en feature doc
+## Vocabulary
+- Global core: always active
+- Project core: @import per repo
+- On-demand skill: loaded on invocation
+- Risk: risk line in feature doc
 
-## Problemas conocidos
-- Pi depende de gentle-engram; migración pendiente de integración directa Engram vía MCP
-- OpenCode agente por defecto es gentle-orchestrator
-- Skill-registry refresh por prompt genera latencia
+## Known Issues
+- Pi depends on gentle-engram; migration pending direct Engram integration via MCP
+- OpenCode default agent is gentle-orchestrator
+- Skill-registry refresh per prompt generates latency
 
-## Herramientas
+## Tools
 Engram, Context7, CodeGraph, dev-governance-kit

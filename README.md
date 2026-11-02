@@ -1,41 +1,41 @@
 # Keel-core
 
-Core modular de skills y herramientas para multi-harness: Claude Code, OpenCode, Codex, Pi.
+Modular core of skills and tools for multi-harness: Claude Code, OpenCode, Codex, Pi.
 
-**Ecosistema**
-- `Keel-core` → core estable, licencia Apache 2.0
-- `xms-keel` → downstream estable, recibe solo lo más estable de core
-- `coltman-keel` → downstream moderno, recibe lo más reciente de core, licencia Apache 2.0
+**Ecosystem**
+- `Keel-core` → stable core, Apache 2.0 license
+- `xms-keel` → stable downstream, receives only stable releases from core
+- `coltman-keel` → modern downstream, receives latest features from core, Apache 2.0 license
 
-## Dominios
+## Domains
 
-1. **Governanza de IA** - políticas, trazabilidad, autorización remota, decisiones cross-project
-2. **Buenas prácticas y desarrollo** - reglas de dev-governance, ODD condensado, work units
-3. **Seguridad y pentesting** - playbooks OWASP, auth, API, infraestructura con autorización explícita
-4. **Agentes de desarrollo avanzados** - ejecutores por modelo, revisores de riesgo, loops
+1. **AI Governance** - policies, traceability, remote authorization, cross-project decisions
+2. **Best Practices and Development** - dev-governance rules, condensed ODD, work units
+3. **Security and Pentesting** - OWASP playbooks, auth, API, infrastructure with explicit authorization
+4. **Advanced Development Agents** - model-tiered executors, risk reviewers, loops
 
-## Principio de presupuesto
+## Token Budget Principle
 
-Nivel 1 núcleo global <3k tokens, siempre activo.
-Nivel 2 núcleo por proyecto <4k tokens.
-Nivel 3 agentes por descripción.
-Nivel 4 skills bajo demanda.
+Level 1 global core <3k tokens, always active.
+Level 2 per-project core <4k tokens.
+Level 3 agents by description only.
+Level 4 skills on demand.
 
-## Estructura
+## Structure
 
-- `skills/` - skills bajo demanda por dominio
-- `agents/` - definiciones de agentes por harness
-- `tools/` - helpers y scripts
+- `skills/` - on-demand skills by domain
+- `agents/` - agent definitions per harness
+- `tools/` - helpers and scripts
 - `docs/` - context, roadmap, changelog
 
-## Inicio rápido
+## Quick start
 
 ```bash
 git clone <repo>
 npm run setup
 ```
 
-## Licencia
+## License
 
-Apache 2.0 - Keel-core y coltman-keel
-xms-keel: licencia interna XPERIENCE
+Apache 2.0 - Keel-core and coltman-keel
+xms-keel: internal XPERIENCE license
