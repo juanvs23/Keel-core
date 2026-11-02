@@ -1,4 +1,4 @@
-# AGENTS.md - Modular AI Skills System
+# AGENTS.md - Keel-core
 
 ## Stack
 - Harness: Claude Code, OpenCode, Codex, Pi

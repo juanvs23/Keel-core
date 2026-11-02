@@ -1,7 +1,12 @@
 # Contexto del proyecto
 
 ## Propósito
-Reemplazar la carga masiva de gentle-ai ~24k tokens por un sistema modular bajo demanda con presupuesto de tokens claro.
+Keel-core reemplaza la carga masiva de gentle-ai ~24k tokens por un sistema modular bajo demanda con presupuesto de tokens claro.
+
+## Ecosistema
+- Keel-core: core Apache 2.0, estable y modular
+- xms-keel: downstream estable XPERIENCE, recibe solo releases estables
+- coltman-keel: downstream moderno Apache 2.0, recibe features recientes
 
 ## Estructura de dominio
 - **Governanza de IA**: decisiones cross-project, ledger de feedback, autorización remota, compliance

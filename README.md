@@ -1,6 +1,11 @@
-# Modular AI Skills System
+# Keel-core
 
-Sistema modular de skills y herramientas para multi-harness: Claude Code, OpenCode, Codex, Pi.
+Core modular de skills y herramientas para multi-harness: Claude Code, OpenCode, Codex, Pi.
+
+**Ecosistema**
+- `Keel-core` → core estable, licencia Apache 2.0
+- `xms-keel` → downstream estable, recibe solo lo más estable de core
+- `coltman-keel` → downstream moderno, recibe lo más reciente de core, licencia Apache 2.0
 
 ## Dominios
 
@@ -32,4 +37,5 @@ npm run setup
 
 ## Licencia
 
-Privado - XPERIENCE
+Apache 2.0 - Keel-core y coltman-keel
+xms-keel: licencia interna XPERIENCE

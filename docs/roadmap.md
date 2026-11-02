@@ -1,5 +1,10 @@
 # Roadmap
 
+## Distribución
+- Keel-core → estable, Apache 2.0
+- xms-keel → downstream estable, solo releases
+- coltman-keel → downstream moderno, Apache 2.0, features recientes
+
 ## Fase 0 - Núcleo
 - [ ] Núcleo general 700-900 tokens
 - [ ] Núcleo proyecto desarrollo completo
