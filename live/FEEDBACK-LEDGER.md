@@ -31,3 +31,7 @@
 <!-- auto-written by the agent; don't reorder or rewrite existing entries, only append -->
 
 (no entries yet)
+
+### Examples
+2026-11-02 | move persona system to core, not ai-governance | persona is voice layer, general to all domains, not domain-specific | global, all harnesses
+2026-11-02 | generalize development rules to core | rules 5,6,10,12,13,14,15 are cross-project | global, core rules
