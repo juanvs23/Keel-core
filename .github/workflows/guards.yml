@@ -1,0 +1,32 @@
+name: guards
+
+# The suite runs on every push and on every pull request. A push is the
+# proof that the suite is green on a fresh checkout, which is where a guard
+# that only passes in a working tree stops passing.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    name: Guard suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        # Third-party actions are pinned to a commit SHA, as their own
+        # documentation recommends. The first-party action above uses its
+        # major tag, which is what its own documentation shows.
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Run the guard suite
+        # The script owns the command, so the CI runs exactly what the
+        # developer runs and exactly what the documentation states.
+        run: bash tools/run-guards.sh
