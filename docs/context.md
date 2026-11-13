@@ -23,7 +23,10 @@ Only the first domain has content; the other three are empty directories.
 | Component | State | Evidence |
 |---|---|---|
 | `CORE_RULES.md` (10 global rules) | Implemented | Present; maps to upstream rules 1, 5, 6, 9, 10, 12, 13, 14, 15, 16 |
-| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 998 words, roughly 1.7k tokens; `/cost` measurement pending (`P4.5`) |
+| The core credo | Implemented | Five clauses in `CORE_RULES.md`: objective, entry criteria, boundary, default, remedy |
+| Gate table | Implemented | `CORE_RULES.md` routes every on-demand unit to the condition that opens it |
+| Contract registry | Implemented | `docs/contracts.md` maps each clause to its rules, its verification and its registered gaps |
+| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 1134 words, roughly 1.8k tokens; `/cost` measurement pending (`P4.5`) |
 | `skills/ai-governance/` content | Implemented | `skills/ai-governance/SKILL.md`, `skills/ai-governance/development-rules.md` (16 rules), `skills/ai-governance/MANIFESTO.md`, 6 templates under `skills/ai-governance/templates/` |
 | `live/FEEDBACK-LEDGER.md` | Implemented | Present; Profile A mirror required by upstream rule 12 |
 | `persona/PERSONA.template.md` | Partial | Present, but written in Spanish (see Known Issues) |
@@ -52,7 +55,7 @@ Only the first domain has content; the other three are empty directories.
 ## Known Issues
 Repository deviations:
 - The 16-rule set exists in three byte-identical copies: `skills/ai-governance/development-rules.md`, `skills/ai-governance/templates/development-rules.md` and the upstream `dev-governance-kit/templates/development-rules.md`. There is no sync script, so drift would be silent.
-- Partial guard coverage: the skill frontmatter contract is guarded (`tests/test_skill_frontmatter.py`), but the declared domains, the documented paths, the named skills and the duplicated rule sets are not.
+- Partial guard coverage: the skill frontmatter contract is guarded (`tests/test_skill_frontmatter.py`), but the declared domains, the documented paths, the named skills and the duplicated rule sets are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
 - No git remote and no published package: downstream consumption is not possible yet.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.
