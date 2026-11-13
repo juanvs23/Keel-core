@@ -38,7 +38,7 @@ Only the first domain has content; the other three are empty directories.
 | `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
 | `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
 | `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
-| Test suite / guards | Partial | `tests/` with four guards (skill frontmatter, rule-set integrity, documented paths, declared domains); no CI, no lint config |
+| Test suite / guards | Partial | `tests/` with five guards (skill frontmatter, rule-set integrity, documented paths, declared domains, named skills); no CI, no lint config |
 | Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; `uv run` is the canonical command and the only dependency set is declared and locked |
 | Distribution (remote, npm package, harness install) | Planned | `git remote -v` is empty; no `package.json` |
 
@@ -53,10 +53,11 @@ Only the first domain has content; the other three are empty directories.
 - Guard: the check that fails when a contract breaks. A contract without a guard is a registered violation.
 - Work unit: a change that lands as one reviewable unit, with its code, tests and docs together.
 - Planned: declared in the docs but not implemented in the tree.
+- Skill inventory: the table in `docs/roadmap.md` that declares every skill the core has or plans, with the state of each.
 
 ## Known Issues
 Repository deviations:
-- Partial guard coverage: the skill frontmatter contract, the governance rule set, the documented paths and the declared domains are guarded (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`), but the named skills are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
+- Partial guard coverage: the skill frontmatter contract, the governance rule set, the documented paths, the declared domains and the named skills are guarded (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`). Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
 - No git remote and no published package: downstream consumption is not possible yet.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.

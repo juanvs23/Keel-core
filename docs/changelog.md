@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-13 - Every skill the roadmap names is accounted for
+- tests/test_named_skills.py: new guard. The roadmap's skill inventory declares every skill the core has or plans: a skill marked `Implemented` exists on disk, a skill marked `Planned` need not, every skill on disk is in the inventory, and a skill named in the prose of a roadmap row exists unless that row marks it planned
+- A skill's identity is its directory name, which the frontmatter guard already enforces, so this guard does not re-implement YAML parsing
+- The prose rule was calibrated against the roadmap: a name counts only when it follows the word "skills" directly. The first attempt was looser and picked up `name` from the frontmatter fields of the P1.1 row - a field name is not a skill
+- docs/roadmap.md: the section "Planned skills by domain" became "Skills by domain" and now carries the one skill that exists, `ai-governance`, marked `Implemented`. A roadmap that lists only what does not exist yet cannot be checked against the tree
+- docs/roadmap.md: `P1.7` marked Done
+- docs/contracts.md: the clause "simpler, measurable and verifiable for everyone, with tests where they can be made" is verified for what the core ships; the gap about named skills is closed and the counts in the registry updated
+- docs/context.md, README.md: the guard count updated (five)
+
 ## 2026-11-13 - The declared domains and the tree agree
 - tests/test_declared_domains.py: new guard. `AGENTS.md` owns the domain list, and the tree must agree with it in both directions: a domain declared `Implemented` exists and holds at least one file; a domain declared `Planned` may be absent - git cannot track an empty directory, so a fresh checkout does not have it - and holds no files when it is present; and every directory under `skills/` holding files is declared
 - Content means tracked files plus untracked files that are not ignored. Ignored files are caches, not a domain. Without git metadata the filesystem is the only source of truth
