@@ -33,7 +33,8 @@ Only the first domain has content; the other three are empty directories.
 | `installer/install.sh` | Partial | Dependency check only; installs nothing |
 | `skills/ai-governance/SKILL.md` as a loadable skill | Implemented | Frontmatter follows the Agent Skills open standard (`name`, `description`, `license`, `metadata`); guarded by `tests/test_skill_frontmatter.py` |
 | `agents/` | Empty | Directory exists, no agent definitions |
-| `tools/` | Empty | Directory exists, no helpers |
+| `tools/` | Implemented | `tools/sync-governance-rules.sh`, the only sanctioned way to re-import the rule set |
+| Governance rule set | Implemented | One imported copy at `skills/ai-governance/development-rules.md`, pinned by sha256 and guarded by `tests/test_rule_set_integrity.py` |
 | `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
@@ -47,6 +48,7 @@ Only the first domain has content; the other three are empty directories.
 - On-demand skill: loaded on invocation
 - Risk: risk line in feature doc
 - Upstream owner: the repository that owns a rule set and decides its content. For `ai-governance`, that is `dev-governance-kit`.
+- Pinned import: content copied from an upstream owner and stored with the sha256 of the copy that was imported, so local drift is detectable and a re-import is visible in the diff.
 - Downstream consumer: a repository that receives the core and integrates it. `xms-keel` and `coltman-keel` are planned downstream consumers; neither exists yet.
 - Guard: the check that fails when a contract breaks. A contract without a guard is a registered violation.
 - Work unit: a change that lands as one reviewable unit, with its code, tests and docs together.
@@ -55,11 +57,11 @@ Only the first domain has content; the other three are empty directories.
 ## Known Issues
 Repository deviations:
 - The 16-rule set exists in three byte-identical copies: `skills/ai-governance/development-rules.md`, `skills/ai-governance/templates/development-rules.md` and the upstream `dev-governance-kit/templates/development-rules.md`. There is no sync script, so drift would be silent.
-- Partial guard coverage: the skill frontmatter contract is guarded (`tests/test_skill_frontmatter.py`), but the declared domains, the documented paths, the named skills and the duplicated rule sets are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
+- Partial guard coverage: the skill frontmatter contract and the governance rule set are guarded (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`), but the declared domains, the documented paths and the named skills are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
 - No git remote and no published package: downstream consumption is not possible yet.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.
-- `skills/ai-governance/SKILL.md` hardcodes an absolute machine path (`/mnt/1TB/proyects/xms/dev-governance-kit`) in its "Source of truth" line.
+- The rule set is pinned, so local drift is detectable, but the upstream itself is not watched: a change upstream is only picked up when the owner re-imports it, and the diff of that re-import is the record.
 - `.atl/` is untracked and is not listed in `.gitignore`, so it shows up in `git status`.
 - `docs/changelog.md` does not cover every commit: the 2026-11-02 work is compressed into two entries, leaving 11 commits without their own entry.
 - The Profile A dual-write cross-reference (external memory + `live/FEEDBACK-LEDGER.md`) is stated in upstream rule 12 but was missing from `CORE_RULES.md` rule 6; it is now present.
@@ -72,6 +74,6 @@ Environment issues:
 ## Tools
 Engram, Context7, CodeGraph, dev-governance-kit, uv.
 
-`dev-governance-kit` is the **upstream owner** of the `ai-governance` rules; Keel-core currently holds a manual copy of them, with no automated synchronization.
+`dev-governance-kit` is the **upstream owner** of the `ai-governance` rules. Keel-core holds one imported copy of them at `skills/ai-governance/development-rules.md`, pinned by the sha256 of the copy that was imported and guarded by `tests/test_rule_set_integrity.py`. The only sanctioned way to change the import is `tools/sync-governance-rules.sh <path-to-dev-governance-kit>`, which takes the upstream path as an argument so the repository carries no machine path.
 
 `uv` owns the Python toolchain: the interpreter version (`.python-version`), the declared dependencies (`pyproject.toml`) and the locked resolution (`uv.lock`). The canonical command is `uv run python -m unittest discover -s tests -v`; there is no manual environment activation and no `pip install`.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-13 - One owner for the rule set
+- skills/ai-governance/templates/development-rules.md: removed. The rule set lived in this repository three times, byte-identical: one rule with no owner
+- skills/ai-governance/development-rules.sha256: new. Pins the imported copy by sha256, so a local edit is detectable and a re-import is visible in the diff
+- tools/sync-governance-rules.sh: new. The only sanctioned way to re-import the rule set; takes the upstream path as an argument so the repository carries no machine path, and refuses an import that does not carry the sixteen rules
+- tests/test_rule_set_integrity.py: new guard. Fails when the rule set drifts from its pin, when a second copy reappears, or when the import stops carrying the sixteen numbered rules
+- skills/ai-governance/SKILL.md: ownership and mechanism recorded; the machine path in its "Source of truth" line replaced by the upstream name, which closes that part of `P4.3`
+- docs/context.md: the upstream owner and the pinned import recorded, with the remaining gap stated - the upstream itself is not watched, only the import is pinned
+- docs/contracts.md: the clause "we do not reinvent the wheel" now has partial verification; its slot list updated
+- docs/roadmap.md: `P1.2`, `P1.3` and `P1.9` marked Done; `P4.3` closed as well, because removing the machine path from the skill was part of recording the ownership - its acceptance criterion no longer quotes the paths it forbids, which would have made a future path guard trip over its own wording
+
 ## 2026-11-13 - The core as a gate
 - CORE_RULES.md: the credo completed with its fifth clause - the remedy - and a routing table that makes the on-demand layer reachable from the always-on core
 - docs/contracts.md: new registry. Every clause of the credo mapped to the rules that carry it, the guard that verifies it, and the gaps registered with their slots. One clause has partial verification and four have none; all sixteen upstream rules serve at least one clause

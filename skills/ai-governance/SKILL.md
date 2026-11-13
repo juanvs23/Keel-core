@@ -11,7 +11,7 @@ metadata:
 
 # AI Governance Skill
 
-Source of truth: `/mnt/1TB/proyects/xms/dev-governance-kit`
+Source of truth: the upstream `dev-governance-kit`, which owns the 16-rule set.
 
 This skill provides the governance rules and development practices that form the core of Keel-core AI governance domain.
 
@@ -26,7 +26,9 @@ Load rules before any non-trivial code change. Rules govern how tasks are approa
 
 ## Integration
 
-Keel-core consumes the dev-governance-kit as upstream. The rules are **copied manually**: there is no sync script, so drift between the upstream copy and this one is currently undetected. The ownership decision and the drift check are roadmap steps `P1.2` and `P1.3`.
+Keel-core consumes the dev-governance-kit as upstream, which **owns** the 16-rule set. The rules live here as a single imported copy, `development-rules.md`, pinned by the sha256 of the copy that was imported (`development-rules.sha256`): a local edit becomes detectable, and a re-import shows up in the diff instead of happening silently.
+
+The only sanctioned way to change the import is `tools/sync-governance-rules.sh <path-to-dev-governance-kit>`, which takes the upstream path as an argument so that this repository carries no machine path. `tests/test_rule_set_integrity.py` fails when the rule set drifts from its pin, when a second copy reappears, or when the import stops carrying the sixteen rules.
 
 The credo of the core - the direction these rules serve - is the "The point" section of `CORE_RULES.md`.
 
