@@ -16,7 +16,7 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 ## Architecture
 
 ### Levels
-1. **Global core** <3k tokens, always active — **implemented**. The always-on set is `AGENTS.md` + `CORE.md` + `CORE_RULES.md`, measured at 998 words (~1.7k tokens), well under the ceiling.
+1. **Global core** <3k tokens, always active — **implemented**. The always-on set is `AGENTS.md` + `CORE.md` + `CORE_RULES.md`, measured at 1134 words (~1.8k tokens), well under the ceiling.
 2. **Project core** <4k tokens, @import per repo — **planned**. No project-core file is shipped.
 3. **Agents** loaded by description — **planned**. `agents/` is empty.
 4. **Skills** on demand — **implemented**. `skills/ai-governance/SKILL.md` carries valid Agent Skills frontmatter, so a loader can discover it. No harness has it installed yet, because the installer does not install anything (Phase 2).
@@ -34,8 +34,9 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 ## Entry Points
 
 - `AGENTS.md` — project rules and harness targets
-- `CORE_RULES.md` — the 10 global always-on rules
+- `CORE_RULES.md` — the 10 global always-on rules, under the core credo
 - `skills/ai-governance/SKILL.md` — the governance skill: content plus **valid Agent Skills frontmatter**, so it is discoverable by a skill loader. Its frontmatter contract is guarded by `tests/test_skill_frontmatter.py`.
+- `docs/contracts.md` — the clause-to-guard registry: every clause of the credo, the rules that carry it, and its registered gaps
 - `docs/context.md` — project context
 - `docs/roadmap.md` — distribution plan
 

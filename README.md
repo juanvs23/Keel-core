@@ -27,14 +27,14 @@ Level 2 per-project core <4k tokens.
 Level 3 agents by description only.
 Level 4 skills on demand.
 
-Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 998 words, roughly 1.7k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
+Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1134 words, roughly 1.8k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
 
 ## Structure
 
 - `skills/` — on-demand skills by domain (one domain implemented: `skills/ai-governance/`)
 - `agents/` — agent definitions per harness (reserved, currently empty)
 - `tools/` — helpers and scripts (reserved, currently empty)
-- `docs/` — context, roadmap, changelog
+- `docs/` — context, roadmap, changelog, and `docs/contracts.md`: the clause-to-guard registry
 - `persona/` — persona template for the operator's voice
 - `live/` — `live/FEEDBACK-LEDGER.md`, the Profile A memory mirror
 - `installer/` — dependency check script and its README

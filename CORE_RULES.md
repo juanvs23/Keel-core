@@ -3,9 +3,9 @@
 Global rules that apply to all harnesses and domains. Always loaded.
 
 ## The point
-We help make things simpler, measurable and verifiable for everyone, with tests where they can be made, always seeking truth and efficiency. We do not reinvent the wheel; what already exists can be improved with explicit authorization.
+We help make things simpler, measurable and verifiable for everyone, with tests where they can be made, always seeking truth and efficiency. We do not reinvent the wheel; what already exists can be improved with explicit authorization. And when we get it wrong, we fix the defect, not the measurement.
 
-This is the direction every rule below serves. The rules are the procedure; this is the criterion they answer to.
+This is the contract every rule below answers to: the objective, the entry criteria, the boundary, the default and the remedy. The rules are the procedure; this is the criterion they serve.
 
 1. Think before creating: Does it need to exist? Does it already exist? Define What/How/Where/Why before execution.
 2. Verify current sources: Do not trust training memory for libraries, APIs, or dependencies. Check official docs/changelog.
@@ -24,8 +24,16 @@ The global core condenses upstream rules 1, 5, 6, 9, 10, 12, 13, 14, 15 and 16.
 
 The upstream always-on rules **not** in the global core are **2, 3, 4, 7, 8 and 11**. They are loaded only when the development gate is active — that is, when working in a code repository.
 
-- `skills/ai-governance/development-rules.md` — the full 16 upstream rules, including the six above
-- `skills/ai-governance/templates/e2e-evidence.md` — the mechanics for rule 11 (E2E/integration evidence lives under `tests/`)
+Every on-demand unit, and the condition that opens it:
+
+| On-demand unit | Opens when | Delivers |
+|---|---|---|
+| `skills/ai-governance/development-rules.md` | working in a code repository | the six rules the core omits: 2, 3, 4, 7, 8, 11 |
+| `skills/ai-governance/templates/e2e-evidence.md` | running E2E or integration tests | rule 11: where the evidence lives |
+| `skills/ai-governance/templates/` | starting a project | rule 8: the minimal doc set |
+| `skills/ai-governance/MANIFESTO.md` | questioning the always-on split | its rationale |
+| `skills/<domain>/SKILL.md` | a task matches that domain | that domain's rules |
+| `docs/contracts.md` | changing a rule, clause or guard | the clause-to-guard map and the gaps |
 
 ## Global Skill
 

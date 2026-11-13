@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-13 - The core as a gate
+- CORE_RULES.md: the credo completed with its fifth clause - the remedy - and a routing table that makes the on-demand layer reachable from the always-on core
+- docs/contracts.md: new registry. Every clause of the credo mapped to the rules that carry it, the guard that verifies it, and the gaps registered with their slots. One clause has partial verification and four have none; all sixteen upstream rules serve at least one clause
+- CORE.md, README.md: `docs/contracts.md` added to the entry points and the structure
+- docs/context.md: the credo, the gate table and the registry recorded as implemented; the guard-coverage gap now points at the registry
+- docs/roadmap.md: new steps `P1.12` (gate table) and `P1.13` (contract registry), both Done; the Phase 1 exit criteria now require a registry row per clause
+- The always-on set grows from 998 to 1134 words, still under the 3k ceiling
+
 ## 2026-11-13 - The core credo
 - CORE_RULES.md: the credo landed as "The point", the single statement of intent in the repository and the direction every rule below it serves
 - CORE.md, README.md, docs/context.md, skills/ai-governance/SKILL.md: point to the credo instead of restating the intent, so the statement has a single owner
