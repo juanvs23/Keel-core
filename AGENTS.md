@@ -15,10 +15,13 @@
 5. Immutable evidence: test fails = defect, do not mask results
 
 ## Domains
-- ai-governance/
-- best-practices-development/
-- security-pentesting/
-- advanced-development-agents/
+Implemented:
+- `skills/ai-governance/`
+
+Planned (no content — the directories exist but hold no files, and git cannot track an empty directory; see `docs/roadmap.md` Phase 3):
+- `skills/best-practices-development/`
+- `skills/security-pentesting/`
+- `skills/advanced-development-agents/`
 
 ## Conventions
 - Conventional commits
@@ -26,13 +29,19 @@
 - Skills are loaded BEFORE writing code
 
 ## Delegation
-- Light executor: Haiku for mechanical tasks
-- Executor: Sonnet for implementation
-- Explorer: read-only
-- Reviewer-risk: read-only, activated by Risk:
+Agent definitions are **planned**, not implemented: `agents/` is currently empty, so none of the roles below exists as a file yet.
+
+- `executor-light` — mechanical tasks, cheapest model tier (Planned)
+- `executor` — implementation (Planned)
+- `explorer` — read-only investigation (Planned)
+- `reviewer-risk` — read-only, activated by Risk: (Planned)
+
+Until the definitions land (roadmap `P3.3`), delegation uses the harness's built-in agents.
 
 ## Harness targets
-Claude Code: `~/.claude/skills/`, `~/.claude/agents/`
-OpenCode: `opencode.json` agents
-Codex: `~/.codex/skills/`
-Pi: `~/.pi/agent/agents/`
+Target paths for the **planned installer** (roadmap Phase 2). Nothing is installed there today.
+
+- Claude Code: `~/.claude/skills/`, `~/.claude/agents/`
+- OpenCode: `opencode.json` agents
+- Codex: `~/.codex/skills/`
+- Pi: `~/.pi/agent/agents/`

@@ -1,70 +1,168 @@
 # Roadmap
 
-## Distribution
-- Keel-core → stable, Apache 2.0
-- xms-keel → stable downstream, releases only
-- coltman-keel → modern downstream, Apache 2.0, recent features
+## Legend
+
+| State | Meaning |
+|---|---|
+| Done | Landed in the repository and verifiable on disk |
+| Next | The next work units to take, in order |
+| Planned | Declared, with a step ID, but not started |
+| Blocked | Cannot proceed because of an external dependency (not a roadmap deliverable) |
+
+## How to read this roadmap
+
+- Every step has an ID (`P<phase>.<n>`) that never changes, so a later document can cite a step without ambiguity.
+- Every step is small enough to land as **one commit**: code, its guard test and its docs together, or nothing.
+- Acceptance criteria are written to be checked by a command or by reading one file, not by opinion.
+- `Depends on` lists the step IDs that must land first. A step with no dependency can start today.
+- A step is `Done` only when its acceptance criterion is checkable on disk.
 
 ## Status Overview
-**Completed**: Project renamed to Keel-core, Apache 2.0 license, docs in English, skill folders renamed to English, AI Governance imported from dev-governance-kit, persona moved to core root, CORE.md and CORE_RULES.md created, feedback-ledger in live/, installer scaffold created, Engram memory saved via CLI.
-**Active**: Installer wiring for Engram/CodeGraph/Context7 dual-write, core skill wiring.
-**Blocked**: Engram MCP mem_save registration.
 
-## Phase 0 - Core Foundation
-- [x] Global core 700-900 tokens via CORE_RULES.md
-- [x] Project core rules generalized from dev-governance-kit
-- [x] Development gate in CORE_RULES.md
-- [x] Persona system moved to core root persona/PERSONA.template.md
-- [x] Feedback-ledger live/FEEDBACK-LEDGER.md for Profile A
-- [x] CORE.md as main entry
-- [ ] Measure tokens with /cost before/after
-- [ ] Dual-write rule explicitly referenced in CORE_RULES.md
+**Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 6 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0).
 
-## Phase 1 - Claude Code
-- [x] AGENTS.md in English with harness targets
-- [ ] Skills: risk-review, odd-track
-- [ ] Agents: executor-light, executor, explorer, reviewer-risk
-- [x] Installer scaffold installer/install.sh
-- [ ] npx installer to write blocks in ~/.claude
-- [ ] Symlinks for persona, CORE_RULES, feedback-ledger
+**Active**: Phase 1 — making the core enforceable and loadable. No step has landed yet.
 
-## Phase 2 - Codex
-- [ ] Adapt AGENTS.md format
-- [ ] Verify on-demand skills
-- [ ] Sync dev-governance-kit → Keel-core ai-governance domain
+**Blocked**: the Engram MCP `mem_save` session registration is an environment dependency, not a roadmap deliverable. It is recorded in `docs/context.md` Known Issues and stays out of the deliverable list.
 
-## Phase 3 - OpenCode
-- [ ] Own default agent
-- [ ] Migrate sdd-* if applicable
+## Distribution
 
-## Phase 4 - Pi
-- [ ] Direct Engram integration without gentle-engram
-- [ ] Pi agents
+| Repo | Role | State |
+|---|---|---|
+| Keel-core | Stable core, Apache 2.0 | In development, unpublished (no git remote) |
+| xms-keel | Downstream, stable track | Planned, does not exist |
+| coltman-keel | Downstream, recent-features track | Planned, does not exist |
 
-## Next Immediate Actions
-1. Finalize installer to wire MCP servers and symlinks for Engram/CodeGraph/Context7
-2. Add explicit dual-write rule in CORE_RULES referencing feedback-ledger
-3. Create sync script for dev-governance-kit → Keel-core ai-governance domain
-4. Update CORE.md to declare persona/ as global component
-5. Measure token budget with /cost before/after core load
+---
 
-## Skills by Domain
-### AI Governance
-- policy-check
-- decision-ledger
-- remote-auth
+## Phase 0 - Declaration honesty (Done)
 
-### Best Practices
-- dev-rules-core
-- odd-minimal
-- work-unit-commits
+Goal: every statement in the repository's own documentation is true as of the tree it describes.
 
-### Security
-- sec-review-playbook
-- pentest-web
-- pentest-auth
-- pentest-api
+Files changed in this work unit:
 
-### Advanced Agents
-- loop-runner
-- verifier
+| File | Correction |
+|---|---|
+| `README.md` | Ecosystem marked unpublished; domains marked implemented/planned; empty `agents/` and `tools/` marked reserved; `npm run setup` removed; "Current state" section added |
+| `AGENTS.md` | Three contentless domains moved to "Planned"; delegation roles marked Planned; harness paths marked as installer targets |
+| `CORE.md` | Measured always-on size; levels and domains given real states; `SKILL.md` frontmatter gap stated; integration no longer claims submodule/npm consumption; `persona/` declared a global component |
+| `CORE_RULES.md` | Development Gate rewritten against the real mapping; `skills/best-practices-development/*` reference removed; Profile A dual-write cross-reference added to rule 6 |
+| `installer/README.md` | "Installs missing components" removed; explicit list of what the script does and does not do |
+| `docs/context.md` | Implementation status table; five vocabulary terms added; ten deviations recorded as Known Issues |
+| `docs/roadmap.md` | Replaced with this itemized, per-step plan |
+| `docs/changelog.md` | Entry for this work unit added at the top |
+
+Two deviations were deliberately **not** fixed here (they are code/artifact changes, not documentation): the missing frontmatter in `skills/ai-governance/SKILL.md` (`P1.1`) and the duplicated rules file (`P1.3`).
+
+---
+
+## Phase 1 - Make the core enforceable and loadable
+
+Goal: the truth becomes checkable, and the one skill that exists becomes loadable.
+
+**Rule for this phase**: every guard test lands GREEN in the same work unit as the change it protects. A test that ships red, or that ships without the change it guards, is not a deliverable.
+
+| ID | Title | What | Why | Acceptance | Files | Depends on |
+|---|---|---|---|---|---|---|
+| P1.1 | Frontmatter for the governance skill | Add YAML frontmatter to the governance skill with `name`, `description`, plus the repo's `status`, `contract` and `tools` keys. | Without frontmatter no skill loader can find the only skill that exists. | A parser reads `name` and `description`, and the description states when the skill must be loaded. | `skills/ai-governance/SKILL.md` | - |
+| P1.2 | Record rule-set ownership | Write down that upstream `dev-governance-kit` owns the 16-rule set and Keel-core consumes it, and name the drift-detection mechanism. | Today the copy is manual and the ownership is implicit, so drift would be silent. | The decision is written in `docs/context.md` Known Issues with the drift-detection mechanism named. | `docs/context.md` | - |
+| P1.3 | Single source of truth for the rules | Remove the byte-identical duplicate rules file, or make it a generated copy with a verifiable hash against upstream, and add the hash or drift check. | Two copies of one rule set is one rule with no owner. | Exactly one source of truth inside the repo, plus a deterministic drift check. | `skills/ai-governance/templates/development-rules.md`, `skills/ai-governance/development-rules.md` | P1.2 |
+| P1.4 | Test runner skeleton | Create `tests/` and declare `python3 -m unittest discover -s tests -v` as the canonical command, requiring no install. | Every guard in this phase needs a runner. | The command runs from the repository root and reports zero failures on the fixed tree. | `tests/`, `README.md` | - |
+| P1.5 | Guard: skill frontmatter | Assert that every skill file under `skills/` has valid frontmatter with `name` and `description`. | Prevents the current defect from recurring silently. | The test fails when a frontmatter block is removed and passes when it is restored. | `tests/` | P1.1, P1.4 |
+| P1.6 | Guard: declared domains | Assert that every domain marked `Implemented` in `AGENTS.md` exists and holds at least one file; that every domain marked `Planned` is allowed to be absent — git cannot track an empty directory, so a fresh clone will not have it; and that every directory under `skills/` holding files is declared in `AGENTS.md`. | The three planned domains are declared without files, so a naive "the directory must exist" guard would fail on a clean clone, and a guard that fails on a clean clone is a guard that gets disabled. | Adding a domain folder that holds files without declaring it fails the test; emptying an implemented domain fails it too. | `tests/`, `AGENTS.md` | P1.4 |
+| P1.7 | Guard: named skills | Assert that every skill named in the roadmap exists on disk or is explicitly marked `Planned`. | The old roadmap listed twelve skills that never existed. | Naming a non-existent skill without the `Planned` marker fails the test. | `tests/`, `docs/roadmap.md` | P1.4 |
+| P1.8 | Guard: documented paths | Assert that every internal path referenced in `README.md`, `AGENTS.md`, `CORE.md`, `CORE_RULES.md` and `docs/*.md` either resolves on disk, or is explicitly marked `Planned` where it is mentioned. | This is the mechanical guard for rule 4, "docs must not lie". The exemption matters: the docs name planned directories such as `skills/best-practices-development/` and `tests/`, which do not exist in a fresh clone, and a guard that fires on them would be turned off. | Breaking a path that is not marked `Planned` fails the test; a path marked `Planned` does not fail it. | `tests/` | P1.4 |
+| P1.9 | Guard: no duplicated rule sets | Assert that no two files under `skills/` are byte-identical copies of the same upstream rule set. | The duplication is the defect this phase removes. | Reintroducing the duplicate fails the test. | `tests/` | P1.3, P1.4 |
+| P1.10 | CI workflow | Add a workflow that runs the canonical test command on every push. | A guard that only runs locally is a guard that silently stops running. | The workflow runs the suite and blocks the push on failure. | `.github/workflows/` | P1.4, P1.5, P1.6, P1.7, P1.8, P1.9 |
+
+**Exit criteria**: the canonical test command runs green on the fixed tree, every guard fails when the change it protects is reverted, and CI runs that command on every push.
+
+---
+
+## Phase 2 - Distribution
+
+Goal: the core can actually reach a harness.
+
+| ID | Title | What | Why | Acceptance | Files | Depends on |
+|---|---|---|---|---|---|---|
+| P2.1 | Decide the publication target | Decide whether Keel-core becomes a public git remote, a private one, or stays unpublished. | The repository has never been published, so nothing downstream can pull it. | The decision is recorded and a remote is configured, or the unpublished status is deliberately documented. | `docs/context.md`, `README.md` | P1.2 |
+| P2.2 | Define the installer contract | Write down what the installer must do (install skills, write harness blocks, symlink the persona and core, configure MCP servers) versus what it only checks today. | The script's contract today is a single sentence that was wrong. | The contract is written in `installer/README.md` and the script matches it. | `installer/README.md`, `installer/install.sh` | - |
+| P2.3 | Install into Claude Code | Implement the installer writing the always-on core into a target harness, Claude Code first: `~/.claude/`. | Claude Code is the primary harness named in the stack. | Running it on a clean environment produces the expected files, and running it twice changes nothing. | `installer/install.sh` | P2.2, P2.1 |
+| P2.4 | Extend to the other harnesses | Extend the installer to OpenCode, Codex and Pi. | The core claims multi-harness support. | Each harness target has a test or a documented manual verification. | `installer/install.sh`, `installer/README.md` | P2.3 |
+| P2.5 | Choose the consumption mechanism | Decide and implement how downstream repos consume the core: git submodule, npm package or script. | Downstream consumption is impossible without one working mechanism. | One mechanism is implemented and documented end to end. | `installer/`, `docs/context.md` | P2.1 |
+| P2.6 | Declare the downstream contracts | Define what `xms-keel` and `coltman-keel` receive and at which cadence (stable releases versus recent features). | The ecosystem promise is undefined and both repos do not exist. | The contract is written in `docs/context.md`. | `docs/context.md` | P2.5 |
+
+**Exit criteria**: a clean environment can install the core into a harness, and a downstream repository can consume it using one documented mechanism.
+
+---
+
+## Phase 3 - Domains and agents
+
+Goal: the three declared domains become real, cheapest value first.
+
+| ID | Title | What | Why | Acceptance | Files | Depends on |
+|---|---|---|---|---|---|---|
+| P3.1 | `best-practices-development` | Build the domain from the condensed ODD, work-unit commits and the development-rules core. | It is the closest to the upstream kit, so it delivers value with the least new design. | The domain has a skill file with valid frontmatter, a documented scope, and at least one guard test. | `skills/best-practices-development/` | P1.1, P1.4 |
+| P3.2 | `advanced-development-agents` | Build the domain covering model tiering, bounded loops and risk reviewers. | The delegation section of `AGENTS.md` needs a domain to hang on. | Same criteria as P3.1, plus the model-tier table is written down. | `skills/advanced-development-agents/` | P3.1 |
+| P3.3 | Agent definitions | Define `executor-light`, `executor`, `explorer` and `reviewer-risk` in `agents/`, matching the roles already named in `AGENTS.md`. | `AGENTS.md` currently promises roles that do not exist. | Each agent file declares its tools and its read-only or write scope, and the `AGENTS.md` section links them. | `agents/`, `AGENTS.md` | P3.2 |
+| P3.4 | `tools/` helpers | Decide which helpers the skills genuinely need. | An empty directory is honest; a speculative helper is not. | Each helper has a caller and a documented purpose; no speculative helper is added. | `tools/`, `docs/context.md` | P3.1 |
+| P3.5 | `security-pentesting` | Build the domain with playbooks that carry explicit authorization and evidence under `tests/`. | Security work without an authorization contract is a rule violation. | The authorization contract and the evidence location are written before the first playbook exists. | `skills/security-pentesting/`, `tests/` | P1.4 |
+| P3.6 | AI Governance sub-skills | Split the governance domain into the focused skills `policy-check`, `decision-ledger` and `remote-auth`. | The old roadmap named these three skills; they were declared but never built. | Each of the three exists as a skill file with valid frontmatter and a documented scope. | `skills/ai-governance/` | P1.1 |
+| P3.7 | Downstream impact review | Review every rule in the core now that the domains exist, and confirm the core still fits. | The core was condensed before the domains existed. | Written confirmation in `docs/changelog.md`. | `CORE_RULES.md`, `docs/changelog.md` | P3.1, P3.2, P3.5, P3.6 |
+
+**Exit criteria**: all four declared domains hold content with frontmatter, `agents/` holds the four named roles, and the core rules have been re-reviewed against them.
+
+---
+
+## Phase 4 - Hygiene and measurement
+
+Goal: remove the remaining known deviations and close the open measurements.
+
+| ID | Title | What | Why | Acceptance | Files | Depends on |
+|---|---|---|---|---|---|---|
+| P4.1 | Persona template in English | Translate the persona template into the canonical artifact language. | The policy says canonical artifacts are in English; the template is in Spanish. | No Spanish remains in the template except the operator-facing example values. | `persona/PERSONA.template.md` | - |
+| P4.2 | Decide the fate of `.atl/` | Either ignore it as a generated artifact or track a curated registry. | It is untracked and unignored, so it shows up in every `git status`. | The decision is recorded and `git status` is clean on a fresh clone. | `.gitignore`, `docs/context.md` | - |
+| P4.3 | Remove absolute machine paths | Replace absolute paths in tracked files with repository-relative or upstream-relative references. | A tracked file that only works on one machine is a broken contract. | No `/mnt/` or `/home/` path remains in tracked files. | `skills/ai-governance/SKILL.md` | - |
+| P4.4 | Backfill the changelog | Add the missing changelog entries for the 2026-11-02 commits. | The changelog has 2 entries for 13 commits, so 11 commits are invisible in the history. | Every commit in `git log` maps to a changelog entry. | `docs/changelog.md` | - |
+| P4.5 | Measure the token budget | Measure the real cost of the always-on set with `/cost` before and after loading the core. | The 3k ceiling is the project's core bet and the current token figure is a character-count estimate. | The measured token numbers replace the word-count estimates in `README.md` and `docs/context.md`. | `README.md`, `docs/context.md`, `CORE.md` | - |
+| P4.6 | Glossary | Add a glossary to the context document for the Keel/keel ecosystem naming and the harness names. | Undefined proper nouns slow every reader. | Every term used in the docs is either in the glossary or a common English word. | `docs/context.md` | - |
+
+**Exit criteria**: no deviation listed in `docs/context.md` Known Issues remains open, and the token budget is measured rather than estimated.
+
+---
+
+## Out of scope
+
+- Rewriting the upstream `dev-governance-kit`. Keel-core consumes it; only the copy and its drift check are in scope (`P1.2`, `P1.3`).
+- The `gentle-ai` kit's own roadmap. It is a separate repository.
+- Harness plugins and marketplaces, until the installer contract (`P2.2`) says what Keel-core ships.
+- Anything requiring production credentials or a live harness account.
+
+---
+
+## Planned skills by domain
+
+None of these exist on disk. Each is `Planned` and will be delivered by the phase noted.
+
+| Domain | Skill | State | Phase |
+|---|---|---|---|
+| AI Governance | `policy-check` | Planned | P3.6 |
+| AI Governance | `decision-ledger` | Planned | P3.6 |
+| AI Governance | `remote-auth` | Planned | P3.6 |
+| Best Practices | `dev-rules-core` | Planned | P3.1 |
+| Best Practices | `odd-minimal` | Planned | P3.1 |
+| Best Practices | `work-unit-commits` | Planned | P3.1 |
+| Security | `sec-review-playbook` | Planned | P3.5 |
+| Security | `pentest-web` | Planned | P3.5 |
+| Security | `pentest-auth` | Planned | P3.5 |
+| Security | `pentest-api` | Planned | P3.5 |
+| Advanced Agents | `loop-runner` | Planned | P3.2 |
+| Advanced Agents | `verifier` | Planned | P3.2 |
+
+---
+
+## Next immediate actions
+
+1. **P1.1 - Frontmatter for the governance skill.** The only skill in the repository cannot be discovered by a loader; nothing else in Phase 1 can be exercised until it can.
+2. **P1.2 - Record rule-set ownership.** Decides where the rules live and names the drift check, which is the precondition for P1.3.
+3. **P1.3 - Single source of truth for the rules.** Removes the byte-identical duplicate and adds the deterministic drift check, unblocking P1.9.
