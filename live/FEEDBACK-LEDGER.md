@@ -30,7 +30,7 @@
 
 <!-- auto-written by the agent; don't reorder or rewrite existing entries, only append -->
 
-(no entries yet)
+2026-11-13 | verify every guard on a fresh checkout before shipping it, not only in the working tree | a guard that asserts on documented paths was green in the working tree and red in a fresh checkout, because git cannot track an empty directory and three planned paths existed only as empty local directories | global, any repository whose guards assert against the tree
 
 ### Examples
 2026-11-02 | move persona system to core, not ai-governance | persona is voice layer, general to all domains, not domain-specific | global, all harnesses
