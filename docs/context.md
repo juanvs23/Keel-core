@@ -21,18 +21,18 @@ Only the first domain has content; the other three are empty directories.
 | Component | State | Evidence |
 |---|---|---|
 | `CORE_RULES.md` (10 global rules) | Implemented | Present; maps to upstream rules 1, 5, 6, 9, 10, 12, 13, 14, 15, 16 |
-| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 859 words, roughly 1.5k tokens; `/cost` measurement pending (`P4.5`) |
+| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 882 words, roughly 1.5k tokens; `/cost` measurement pending (`P4.5`) |
 | `skills/ai-governance/` content | Implemented | `skills/ai-governance/SKILL.md`, `skills/ai-governance/development-rules.md` (16 rules), `skills/ai-governance/MANIFESTO.md`, 6 templates under `skills/ai-governance/templates/` |
 | `live/FEEDBACK-LEDGER.md` | Implemented | Present; Profile A mirror required by upstream rule 12 |
 | `persona/PERSONA.template.md` | Partial | Present, but written in Spanish (see Known Issues) |
 | `installer/install.sh` | Partial | Dependency check only; installs nothing |
-| `skills/ai-governance/SKILL.md` as a loadable skill | Partial | Content present, **no YAML frontmatter** |
+| `skills/ai-governance/SKILL.md` as a loadable skill | Implemented | Frontmatter follows the Agent Skills open standard (`name`, `description`, `license`, `metadata`); guarded by `tests/test_skill_frontmatter.py` |
 | `agents/` | Empty | Directory exists, no agent definitions |
 | `tools/` | Empty | Directory exists, no helpers |
 | `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
-| Test suite / guards | Planned | No `tests/` directory, no CI, no lint config |
+| Test suite / guards | Partial | `tests/` with one guard (the skill frontmatter contract); no CI, no lint config |
 | Distribution (remote, npm package, harness install) | Planned | `git remote -v` is empty; no `package.json` |
 
 ## Vocabulary
@@ -48,15 +48,14 @@ Only the first domain has content; the other three are empty directories.
 
 ## Known Issues
 Repository deviations:
-- `skills/ai-governance/SKILL.md` has no YAML frontmatter, so no skill loader can discover it and the skill has no name or description.
 - The 16-rule set exists in three byte-identical copies: `skills/ai-governance/development-rules.md`, `skills/ai-governance/templates/development-rules.md` and the upstream `dev-governance-kit/templates/development-rules.md`. There is no sync script, so drift would be silent.
-- No guards: nothing verifies that the shipped rules, skills or declared domains exist.
+- Partial guard coverage: the skill frontmatter contract is guarded (`tests/test_skill_frontmatter.py`), but the declared domains, the documented paths, the named skills and the duplicated rule sets are not.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
 - No git remote and no published package: downstream consumption is not possible yet.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.
-- `skills/ai-governance/SKILL.md` line 3 hardcodes the absolute machine path `/mnt/1TB/proyects/xms/dev-governance-kit`.
+- `skills/ai-governance/SKILL.md` hardcodes an absolute machine path (`/mnt/1TB/proyects/xms/dev-governance-kit`) in its "Source of truth" line.
 - `.atl/` is untracked and is not listed in `.gitignore`, so it shows up in `git status`.
-- `docs/changelog.md` has 2 entries for the 13 commits in `git log`; 11 commits have no changelog entry.
+- `docs/changelog.md` does not cover every commit: the 2026-11-02 work is compressed into two entries, leaving 11 commits without their own entry.
 - The Profile A dual-write cross-reference (external memory + `live/FEEDBACK-LEDGER.md`) is stated in upstream rule 12 but was missing from `CORE_RULES.md` rule 6; it is now present.
 
 Environment issues:

@@ -25,7 +25,7 @@ Level 2 per-project core <4k tokens.
 Level 3 agents by description only.
 Level 4 skills on demand.
 
-Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 859 words, roughly 1.5k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
+Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 882 words, roughly 1.5k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
 
 ## Structure
 
@@ -41,17 +41,25 @@ Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 859 wor
 
 Works today:
 - The global rule set (`CORE_RULES.md`, 10 condensed rules) and the always-on core files.
-- The `ai-governance` skill content: 16 upstream rules, templates, manifesto.
+- The `ai-governance` skill file: valid Agent Skills frontmatter, so a loader can discover it, plus the 16 upstream rules, templates and manifesto.
 - The Profile A feedback ledger (`live/FEEDBACK-LEDGER.md`).
 - `bash installer/install.sh` — a dependency **check** for `engram` and `codegraph`.
+- One guard: the skill frontmatter contract (`tests/test_skill_frontmatter.py`).
 
 Does not work today:
-- **Skill loading**: `skills/ai-governance/SKILL.md` has no YAML frontmatter, so no skill loader can discover it.
-- **Guards**: no test suite, no lint config, no CI, and nothing verifies that the shipped rules or declared domains exist.
+- **Guard coverage**: the suite has one guard. Nothing yet verifies the declared domains, the documented paths, the named skills or the duplicated rule sets, and there is no CI.
 - **Distribution**: no git remote, no npm package; harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 
 The ordered plan to close each gap is `docs/roadmap.md`.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The canonical command, run from the repository root, with no install step. It needs Python 3.11+ and PyYAML. These tests are the mechanical guard for the contracts this repository ships: a rule with no guard is a promise, not a check.
 
 ## Quick start
 
