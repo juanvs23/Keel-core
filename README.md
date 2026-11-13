@@ -27,7 +27,7 @@ Level 2 per-project core <4k tokens.
 Level 3 agents by description only.
 Level 4 skills on demand.
 
-Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1134 words, roughly 1.8k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
+Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1140 words, roughly 1.8k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
 
 ## Structure
 
@@ -46,10 +46,10 @@ Works today:
 - The `ai-governance` skill file: valid Agent Skills frontmatter, so a loader can discover it, plus the 16 upstream rules, templates and manifesto.
 - The Profile A feedback ledger (`live/FEEDBACK-LEDGER.md`).
 - `bash installer/install.sh` — a dependency **check** for `engram` and `codegraph`.
-- Three guards: the skill frontmatter contract, the rule-set integrity and the documented paths (`tests/`).
+- Four guards: the skill frontmatter contract, the rule-set integrity, the documented paths and the declared domains (`tests/`).
 
 Does not work today:
-- **Guard coverage**: the suite has three guards (the skill frontmatter contract, the rule-set integrity and the documented paths). Nothing yet verifies the declared domains or the named skills, and there is no CI.
+- **Guard coverage**: the suite has four guards (the skill frontmatter contract, the rule-set integrity, the documented paths and the declared domains). Nothing yet verifies the named skills, and there is no CI.
 - **Distribution**: no git remote, no npm package; harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 
