@@ -38,7 +38,7 @@ Only the first domain has content; the other three are empty directories.
 | `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
-| Test suite / guards | Partial | `tests/` with one guard (the skill frontmatter contract); no CI, no lint config |
+| Test suite / guards | Partial | `tests/` with three guards (skill frontmatter, rule-set integrity, documented paths); no CI, no lint config |
 | Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; `uv run` is the canonical command and the only dependency set is declared and locked |
 | Distribution (remote, npm package, harness install) | Planned | `git remote -v` is empty; no `package.json` |
 
@@ -56,8 +56,7 @@ Only the first domain has content; the other three are empty directories.
 
 ## Known Issues
 Repository deviations:
-- The 16-rule set exists in three byte-identical copies: `skills/ai-governance/development-rules.md`, `skills/ai-governance/templates/development-rules.md` and the upstream `dev-governance-kit/templates/development-rules.md`. There is no sync script, so drift would be silent.
-- Partial guard coverage: the skill frontmatter contract and the governance rule set are guarded (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`), but the declared domains, the documented paths and the named skills are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
+- Partial guard coverage: the skill frontmatter contract, the governance rule set and the documented paths are guarded (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`), but the declared domains and the named skills are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
 - No git remote and no published package: downstream consumption is not possible yet.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.

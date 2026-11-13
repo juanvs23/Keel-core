@@ -22,7 +22,7 @@ bash installer/install.sh
 It **installs nothing**. Specifically, it does not:
 
 - install packages or binaries via any package manager
-- write harness configuration (no `~/.claude/`, `~/.codex/`, `opencode.json` or `~/.pi/` blocks)
+- write harness configuration (no `~/.claude/`, `~/.codex/`, `~/.config/opencode/opencode.json` or `~/.pi/` blocks)
 - create symlinks to the core, the persona or the feedback ledger
 - install or register skills
 - wire or start MCP servers

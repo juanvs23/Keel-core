@@ -45,6 +45,6 @@ Until the definitions land (roadmap `P3.3`), delegation uses the harness's built
 Target paths for the **planned installer** (roadmap Phase 2). Nothing is installed there today.
 
 - Claude Code: `~/.claude/skills/`, `~/.claude/agents/`
-- OpenCode: `opencode.json` agents
+- OpenCode: `~/.config/opencode/opencode.json` agents
 - Codex: `~/.codex/skills/`
 - Pi: `~/.pi/agent/agents/`

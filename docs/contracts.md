@@ -19,7 +19,7 @@ All sixteen upstream rules serve at least one clause, and no clause is carried b
 
 | Clause | Rules | Verification | Status |
 |---|---|---|---|
-| "simpler, measurable and verifiable for everyone, with tests where they can be made" | 1, 2, 4, 5, 9, 11, 12, 15, 16 | `tests/test_skill_frontmatter.py` covers the skill contract only | **Partial** — slots `P1.6`, `P1.7`, `P1.8`, `P1.9` |
+| "simpler, measurable and verifiable for everyone, with tests where they can be made" | 1, 2, 4, 5, 9, 11, 12, 15, 16 | `tests/test_skill_frontmatter.py` (skill contract), `tests/test_documented_paths.py` (the documentation against the tree) | **Partial** — slots `P1.6`, `P1.7` |
 | "always seeking truth and efficiency" | 1, 2, 3, 9, 10, 11, 12, 13, 16 | none yet | **Gap registered** — slots `P1.6` to `P1.10` |
 | "we do not reinvent the wheel" | 1, 5, 6, 8 | `tests/test_rule_set_integrity.py` covers the rule set: one copy, pinned, no second copy | **Partial** — slot `P1.11` |
 | "what already exists can be improved with explicit authorization" | 2, 3, 6, 7, 14 | none possible for the judgment; the enforceable part belongs to CI | **Gap registered** — slot `P1.10` |
@@ -31,7 +31,7 @@ One clause has partial verification and four have none. The gaps below are group
 
 | Gap | Why it is open | Closes with |
 |---|---|---|
-| The core's own documents are not checked against the tree | Nothing verifies that the paths, skills and domains the docs name exist | `P1.6`, `P1.7`, `P1.8` |
+| The declared domains are not checked against the tree | Nothing verifies that a domain marked implemented holds content, or that a domain holding content is declared | `P1.6`, `P1.7` |
 | The upstream rule set is not watched | The import is pinned, so local drift is detected, but a change upstream is only picked up when the owner re-imports it | `P1.11` (sources of record) |
 | Nothing runs the suite automatically | A guard that only runs locally is a guard that silently stops running | `P1.10` (CI workflow) |
 | Authorization for sensitive paths cannot be checked mechanically | Whether a human approved a change to secrets, CI/CD or a protected branch is not observable from the repository | `P1.10`, plus review |

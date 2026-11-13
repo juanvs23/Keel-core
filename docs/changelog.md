@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-13 - The documentation is checked against the tree
+- tests/test_documented_paths.py: new guard. Every path named in the documentation must resolve, unless the line that names it marks it absent with the words the repository already uses - planned, reserved, empty, untracked, removed - or a negation right before the token. `docs/changelog.md` is out of scope: it records what used to be, and rewriting history to satisfy a path checker is the lie this guard exists to prevent
+- The guard found four real defects on its first run, all fixed in the documentation and not in the guard: `AGENTS.md` and `installer/README.md` named `opencode.json` without saying it is a harness config, now `~/.config/opencode/opencode.json`; two bare file names in the roadmap, `SKILL.md` and `development-rules.sha256`, now the paths they mean
+- docs/context.md: the stale claim that the rule set lives in three byte-identical copies removed - it was left over from the previous work unit and contradicted the pinned import on the very next line
+- docs/roadmap.md: `P1.8` marked Done
+- docs/contracts.md: the clause "simpler, measurable and verifiable" now has a second verification; its slot list updated
+- The always-on set is unchanged at 1134 words
+
 ## 2026-11-13 - One owner for the rule set
 - skills/ai-governance/templates/development-rules.md: removed. The rule set lived in this repository three times, byte-identical: one rule with no owner
 - skills/ai-governance/development-rules.sha256: new. Pins the imported copy by sha256, so a local edit is detectable and a re-import is visible in the diff
