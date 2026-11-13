@@ -21,7 +21,7 @@ All sixteen upstream rules serve at least one clause, and no clause is carried b
 |---|---|---|---|
 | "simpler, measurable and verifiable for everyone, with tests where they can be made" | 1, 2, 4, 5, 9, 11, 12, 15, 16 | `tests/test_skill_frontmatter.py` covers the skill contract only | **Partial** — slots `P1.6`, `P1.7`, `P1.8`, `P1.9` |
 | "always seeking truth and efficiency" | 1, 2, 3, 9, 10, 11, 12, 13, 16 | none yet | **Gap registered** — slots `P1.6` to `P1.10` |
-| "we do not reinvent the wheel" | 1, 5, 6, 8 | none yet | **Gap registered** — slots `P1.3`, `P1.11` |
+| "we do not reinvent the wheel" | 1, 5, 6, 8 | `tests/test_rule_set_integrity.py` covers the rule set: one copy, pinned, no second copy | **Partial** — slot `P1.11` |
 | "what already exists can be improved with explicit authorization" | 2, 3, 6, 7, 14 | none possible for the judgment; the enforceable part belongs to CI | **Gap registered** — slot `P1.10` |
 | "when we get it wrong, we fix the defect, not the measurement" | 10, 13, 16 | none possible: the verification is the review | **Standing gap** — the operator's review is the check |
 
@@ -31,8 +31,8 @@ One clause has partial verification and four have none. The gaps below are group
 
 | Gap | Why it is open | Closes with |
 |---|---|---|
-| The core's own documents are not checked against the tree | Nothing verifies that the paths, skills and domains the docs name exist | `P1.6`, `P1.7`, `P1.8`, `P1.9` |
-| The core's rules are verified only in the upstream copy | The two in-repo copies of the rule set can drift from the owner without notice | `P1.3` (single source of truth), `P1.11` (sources of record) |
+| The core's own documents are not checked against the tree | Nothing verifies that the paths, skills and domains the docs name exist | `P1.6`, `P1.7`, `P1.8` |
+| The upstream rule set is not watched | The import is pinned, so local drift is detected, but a change upstream is only picked up when the owner re-imports it | `P1.11` (sources of record) |
 | Nothing runs the suite automatically | A guard that only runs locally is a guard that silently stops running | `P1.10` (CI workflow) |
 | Authorization for sensitive paths cannot be checked mechanically | Whether a human approved a change to secrets, CI/CD or a protected branch is not observable from the repository | `P1.10`, plus review |
 | Fixing the defect instead of the measurement cannot be checked mechanically | It is a discipline of the reviewer, not a property of the tree | Review |

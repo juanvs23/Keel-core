@@ -33,7 +33,7 @@ Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1134 wo
 
 - `skills/` — on-demand skills by domain (one domain implemented: `skills/ai-governance/`)
 - `agents/` — agent definitions per harness (reserved, currently empty)
-- `tools/` — helpers and scripts (reserved, currently empty)
+- `tools/` — helpers: `tools/sync-governance-rules.sh`, the only sanctioned way to re-import the rule set
 - `docs/` — context, roadmap, changelog, and `docs/contracts.md`: the clause-to-guard registry
 - `persona/` — persona template for the operator's voice
 - `live/` — `live/FEEDBACK-LEDGER.md`, the Profile A memory mirror
@@ -49,7 +49,7 @@ Works today:
 - One guard: the skill frontmatter contract (`tests/test_skill_frontmatter.py`).
 
 Does not work today:
-- **Guard coverage**: the suite has one guard. Nothing yet verifies the declared domains, the documented paths, the named skills or the duplicated rule sets, and there is no CI.
+- **Guard coverage**: the suite has two guards (the skill frontmatter contract and the rule-set integrity). Nothing yet verifies the declared domains, the documented paths or the named skills, and there is no CI.
 - **Distribution**: no git remote, no npm package; harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 
