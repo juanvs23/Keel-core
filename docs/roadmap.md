@@ -19,7 +19,7 @@
 
 ## Status Overview
 
-**Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 6 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner) and `P1.5` (frontmatter guard).
+**Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 6 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner) and `P1.5` (frontmatter guard); the core credo, landed as the single statement of intent in `CORE_RULES.md`.
 
 **Active**: Phase 1 — making the rules checkable and the skill loadable. Three steps landed; the next ones are `P1.2` and `P1.3`.
 

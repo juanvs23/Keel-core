@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-13 - The core credo
+- CORE_RULES.md: the credo landed as "The point", the single statement of intent in the repository and the direction every rule below it serves
+- CORE.md, README.md, docs/context.md, skills/ai-governance/SKILL.md: point to the credo instead of restating the intent, so the statement has a single owner
+- The always-on set grows from 950 to 998 words, still under the 3k ceiling
+
 ## 2026-11-13 - The project's intent, written down
 - CORE.md, README.md, docs/context.md: the intent of the project stated in the entry points - prevent bad practice, doubt every claim, verify against current sources, analyze before acting, treat every failure as part of the process, and fix the defect rather than the measurement
 - docs/roadmap.md: Phase 1 retitled from "enforceable" to "checkable", because a check is evidence and not enforcement; the phase rule now states that a failing guard is fixed in the defect and never in the assertion (upstream rule 16)

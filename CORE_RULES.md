@@ -2,6 +2,11 @@
 
 Global rules that apply to all harnesses and domains. Always loaded.
 
+## The point
+We help make things simpler, measurable and verifiable for everyone, with tests where they can be made, always seeking truth and efficiency. We do not reinvent the wheel; what already exists can be improved with explicit authorization.
+
+This is the direction every rule below serves. The rules are the procedure; this is the criterion they answer to.
+
 1. Think before creating: Does it need to exist? Does it already exist? Define What/How/Where/Why before execution.
 2. Verify current sources: Do not trust training memory for libraries, APIs, or dependencies. Check official docs/changelog.
 3. Weigh against prior art: Compare with existing solutions before building. Avoid reinventing wheels.

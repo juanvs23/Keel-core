@@ -28,6 +28,8 @@ Load rules before any non-trivial code change. Rules govern how tasks are approa
 
 Keel-core consumes the dev-governance-kit as upstream. The rules are **copied manually**: there is no sync script, so drift between the upstream copy and this one is currently undetected. The ownership decision and the drift check are roadmap steps `P1.2` and `P1.3`.
 
+The credo of the core - the direction these rules serve - is the "The point" section of `CORE_RULES.md`.
+
 ## Frontmatter
 
 The frontmatter follows the Agent Skills open standard (`https://agentskills.io/specification.md`), which Claude Code, OpenCode, Codex and Pi all implement: `name` and `description` are required, `name` must match the directory name, and `description` must state when the skill applies. The repository's own keys live under `metadata` because that is where the standard puts non-standard metadata - do not promote them to top-level fields.

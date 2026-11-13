@@ -2,7 +2,7 @@
 
 Modular core of skills and tools for multi-harness: Claude Code, OpenCode, Codex, Pi.
 
-**Intent**: keep AI-assisted work honest with as few tokens as possible - doubt every claim, verify it against current sources, analyze before acting, and fix the defect rather than the measurement.
+**The credo** - the direction every rule serves - is in [`CORE_RULES.md`](CORE_RULES.md). It is the only statement of intent in this repository.
 
 **Ecosystem**
 - `Keel-core` — Apache 2.0. In development, not yet published: no git remote is configured.
@@ -27,7 +27,7 @@ Level 2 per-project core <4k tokens.
 Level 3 agents by description only.
 Level 4 skills on demand.
 
-Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 950 words, roughly 1.5k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
+Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 998 words, roughly 1.7k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
 
 ## Structure
 
