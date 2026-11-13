@@ -33,6 +33,7 @@ Only the first domain has content; the other three are empty directories.
 | `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
 | Test suite / guards | Partial | `tests/` with one guard (the skill frontmatter contract); no CI, no lint config |
+| Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; `uv run` is the canonical command and the only dependency set is declared and locked |
 | Distribution (remote, npm package, harness install) | Planned | `git remote -v` is empty; no `package.json` |
 
 ## Vocabulary
@@ -64,6 +65,8 @@ Environment issues:
 - Skill-registry refresh per prompt generates latency
 
 ## Tools
-Engram, Context7, CodeGraph, dev-governance-kit.
+Engram, Context7, CodeGraph, dev-governance-kit, uv.
 
 `dev-governance-kit` is the **upstream owner** of the `ai-governance` rules; Keel-core currently holds a manual copy of them, with no automated synchronization.
+
+`uv` owns the Python toolchain: the interpreter version (`.python-version`), the declared dependencies (`pyproject.toml`) and the locked resolution (`uv.lock`). The canonical command is `uv run python -m unittest discover -s tests -v`; there is no manual environment activation and no `pip install`.

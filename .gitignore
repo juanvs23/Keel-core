@@ -32,3 +32,6 @@ out/
 # Local data
 data/local/
 evidence/
+
+# Python toolchain (uv)
+.venv/

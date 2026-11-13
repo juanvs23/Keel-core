@@ -1,0 +1,18 @@
+[project]
+name = "keel-core"
+version = "0.1.0"
+description = "Modular, lightweight core of skills and tools for multi-harness AI work."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pyyaml>=6.0.3",
+]
+
+# Keel-core ships Markdown, not a library: there is no build system and nothing
+# is installed from this project. The dependencies below exist only to run the
+# guard suite, and they are declared and locked here so that no test ever
+# depends on what happens to be installed on a given machine.

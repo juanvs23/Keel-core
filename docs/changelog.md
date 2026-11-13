@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-13 - Controlled Python toolchain with uv
+- pyproject.toml: uv-managed project metadata; no build system and no runtime dependencies, because Keel-core ships Markdown, not a library
+- uv.lock: the locked resolution, so the suite never depends on what happens to be installed on a given machine
+- .python-version: pins CPython 3.14 for the development environment
+- .gitignore: `.venv/` added
+- README.md, AGENTS.md: the canonical command is now `uv run python -m unittest discover -s tests -v`
+- docs/context.md: the Python toolchain recorded as implemented, uv added to the tools
+- docs/roadmap.md: P1.4 restated with the uv-managed command and its locked dependencies
+
 ## 2026-11-13 - Loadable governance skill (P1.1, P1.4, P1.5)
 - skills/ai-governance/SKILL.md: YAML frontmatter following the Agent Skills open standard (`name` matching the directory name, `description` stating what it does and when it applies, `license`, and the repository's `status`/`contract`/`tools` under `metadata`); the body no longer claims the rules are "propagated to Keel-core via sync", because no sync mechanism exists
 - tests/test_skill_frontmatter.py: new guard for the frontmatter contract - required fields, naming rules, directory match, description bounds, optional field shapes, and a check that the guard is not vacuous on an empty tree
