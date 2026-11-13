@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-13 - The suite runs from one command, and the CI runs that one
+- tools/run-guards.sh: new. The canonical command has an owner now: the script writes it once, runs it from the repository root whatever the current directory is, and resolves the interpreter and the locked dependencies through `uv`
+- .github/workflows/guards.yml: new. The suite runs on every push and on every pull request, through the script. The third-party action is pinned to a commit SHA as its own documentation recommends; the first-party action uses its major tag
+- The command was written in three documents and the CI would have been a fourth copy. A rule that has to be repeated in three places has no owner, and an owner is what keeps the documentation, the CI and the developer from drifting apart: one of the copies is eventually wrong, and the wrong one is the one the CI runs
+- tests/test_canonical_command.py: new guard. The command is written once, in its owner; no document or workflow may repeat it; the documents that say how to run the suite must name the owner; and the CI must run the owner. The guard itself and `docs/changelog.md` are out of scope: a measurement has to name the value it measures, and the changelog records what used to be
+- The workflow cannot run anywhere yet, because the repository has no remote. GitHub Actions reports a failure; what blocks a merge is branch protection on the remote, which is the publication decision (`P2.1`). The acceptance criterion of `P1.10` said "blocks the push", which was an assumption nobody had checked
+- docs/roadmap.md: `P1.10` marked Done; the Phase 1 exit criteria now state what the workflow can and cannot prove until the repository is published
+- docs/contracts.md: the gap "nothing runs the suite automatically" is restated - the workflow exists, nothing executes it - with the slot `P2.1`
+- AGENTS.md, README.md, docs/context.md: the command now points at its owner
+
 ## 2026-11-13 - Every skill the roadmap names is accounted for
 - tests/test_named_skills.py: new guard. The roadmap's skill inventory declares every skill the core has or plans: a skill marked `Implemented` exists on disk, a skill marked `Planned` need not, every skill on disk is in the inventory, and a skill named in the prose of a roadmap row exists unless that row marks it planned
 - A skill's identity is its directory name, which the frontmatter guard already enforces, so this guard does not re-implement YAML parsing

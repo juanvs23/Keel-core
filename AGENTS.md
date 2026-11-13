@@ -15,7 +15,7 @@
 5. Immutable evidence: test fails = defect, do not mask results
 
 ## Commands
-- Tests: `uv run python -m unittest discover -s tests -v` — from the repository root; `uv` resolves the interpreter and the locked dependencies
+- Tests: `bash tools/run-guards.sh` — from any directory; the script owns the command, so the documentation and the CI cannot drift from it
 
 ## Domains
 Implemented:

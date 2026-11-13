@@ -46,10 +46,10 @@ Works today:
 - The `ai-governance` skill file: valid Agent Skills frontmatter, so a loader can discover it, plus the 16 upstream rules, templates and manifesto.
 - The Profile A feedback ledger (`live/FEEDBACK-LEDGER.md`).
 - `bash installer/install.sh` — a dependency **check** for `engram` and `codegraph`.
-- Five guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains and the named skills (`tests/`).
+- Six guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills and the canonical command (`tests/`).
 
 Does not work today:
-- **Guard coverage**: the suite has five guards (the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains and the named skills). Nothing yet runs the suite automatically, and no skill declares its sources of record.
+- **Guard coverage**: the suite has six guards (the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills and the canonical command). Nothing yet runs the suite automatically - the CI workflow exists, but the repository has no remote - and no skill declares its sources of record.
 - **Distribution**: no git remote, no npm package; harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 
@@ -58,10 +58,12 @@ The ordered plan to close each gap is `docs/roadmap.md`.
 ## Tests
 
 ```bash
-uv run python -m unittest discover -s tests -v
+bash tools/run-guards.sh
 ```
 
-The canonical command, run from the repository root. `uv` resolves the interpreter from `.python-version`, syncs the environment from `pyproject.toml` and `uv.lock`, and runs the suite: there is no manual activation and no `pip install`. The dependency set is declared and locked, so a test never depends on what happens to be installed on a given machine.
+The canonical command, run from the repository root or from anywhere else: the script owns it. `uv` resolves the interpreter from `.python-version`, syncs the environment from `pyproject.toml` and `uv.lock`, and runs the suite: there is no manual activation and no `pip install`. The dependency set is declared and locked, so a test never depends on what happens to be installed on a given machine.
+
+The command is written once, in `tools/run-guards.sh`. The documentation points at that script and the CI runs it, so the three cannot drift apart.
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.11+ (`uv python install 3.14` fetches it when the machine lacks it). These tests are the mechanical guard for the contracts this repository ships: a rule with no guard is a promise, not a check.
 
