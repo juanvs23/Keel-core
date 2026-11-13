@@ -21,7 +21,7 @@
 
 **Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 6 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner) and `P1.5` (frontmatter guard).
 
-**Active**: Phase 1 — making the core enforceable and loadable. Three steps landed; the next ones are `P1.2` and `P1.3`.
+**Active**: Phase 1 — making the rules checkable and the skill loadable. Three steps landed; the next ones are `P1.2` and `P1.3`.
 
 **Blocked**: the Engram MCP `mem_save` session registration is an environment dependency, not a roadmap deliverable. It is recorded in `docs/context.md` Known Issues and stays out of the deliverable list.
 
@@ -56,11 +56,11 @@ Two deviations were deliberately **not** fixed here (they are code/artifact chan
 
 ---
 
-## Phase 1 - Make the core enforceable and loadable
+## Phase 1 - Make the rules checkable and the skill loadable
 
-Goal: the truth becomes checkable, and the one skill that exists becomes loadable.
+Goal: the rules can be checked against reality, and the one skill that exists becomes loadable. A check is evidence, not enforcement: it reports, it does not approve.
 
-**Rule for this phase**: every guard test lands GREEN in the same work unit as the change it protects. A test that ships red, or that ships without the change it guards, is not a deliverable.
+**Rule for this phase**: every guard test lands GREEN in the same work unit as the change it protects. A test that ships red, or that ships without the change it guards, is not a deliverable. And when a guard fails, the defect is fixed, never the assertion: a guard is a measurement, and redrawing a measurement to make it green is the same defect as a fact without a source (upstream rule 16).
 
 | ID | Title | What | Why | Acceptance | Files | Depends on | State |
 |---|---|---|---|---|---|---|---|
@@ -74,6 +74,7 @@ Goal: the truth becomes checkable, and the one skill that exists becomes loadabl
 | P1.8 | Guard: documented paths | Assert that every internal path referenced in `README.md`, `AGENTS.md`, `CORE.md`, `CORE_RULES.md` and `docs/*.md` either resolves on disk, or is explicitly marked `Planned` where it is mentioned. | This is the mechanical guard for rule 4, "docs must not lie". The exemption matters: the docs name planned directories such as `skills/best-practices-development/` and `tests/`, which do not exist in a fresh clone, and a guard that fires on them would be turned off. | Breaking a path that is not marked `Planned` fails the test; a path marked `Planned` does not fail it. | `tests/` | P1.4 | Planned |
 | P1.9 | Guard: no duplicated rule sets | Assert that no two files under `skills/` are byte-identical copies of the same upstream rule set. | The duplication is the defect this phase removes. | Reintroducing the duplicate fails the test. | `tests/` | P1.3, P1.4 | Planned |
 | P1.10 | CI workflow | Add a workflow that runs the canonical test command on every push. | A guard that only runs locally is a guard that silently stops running. | The workflow runs the suite and blocks the push on failure. | `.github/workflows/` | P1.4, P1.5, P1.6, P1.7, P1.8, P1.9 | Planned |
+| P1.11 | Sources of record | Every skill that relies on an external standard declares it under a `## Sources` heading with its URL, and a guard asserts that every URL appearing in a skill body is listed in that heading. | Rule 2 says to check current sources instead of trusting memory. A source that is not written down is a source that will be recalled from memory next time, and memory is exactly what rule 2 forbids. | Each shipped skill has a `## Sources` section, and adding a URL to a skill body without listing it there fails the guard. | `skills/ai-governance/SKILL.md`, `tests/test_declared_sources.py` | P1.4 | Planned |
 
 **Exit criteria**: the canonical test command runs green on the fixed tree, every guard fails when the change it protects is reverted, and CI runs that command on every push.
 
