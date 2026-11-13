@@ -19,7 +19,7 @@
 
 ## Status Overview
 
-**Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 6 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner), `P1.5` (frontmatter guard), `P1.2` (rule-set ownership), `P1.3` (single source of truth for the rules), `P1.9` (no duplicated rule sets), `P1.8` (documented paths) and `P1.6` (declared domains); the core credo landed as the single statement of intent, with the gate table (`P1.12`) and the contract registry (`P1.13`).
+**Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 6 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner), `P1.5` (frontmatter guard), `P1.2` (rule-set ownership), `P1.3` (single source of truth for the rules), `P1.9` (no duplicated rule sets), `P1.8` (documented paths), `P1.6` (declared domains) and `P1.7` (named skills); the core credo landed as the single statement of intent, with the gate table (`P1.12`) and the contract registry (`P1.13`).
 
 **Active**: Phase 1 — making the rules checkable and the skill loadable. Three steps landed; the next ones are `P1.2` and `P1.3`.
 
@@ -70,7 +70,7 @@ Goal: the rules can be checked against reality, and the one skill that exists be
 | P1.4 | Test runner skeleton | Create `tests/` and declare `uv run python -m unittest discover -s tests -v` as the canonical command, with the interpreter pinned in `.python-version` and the dependencies declared in `pyproject.toml` and locked in `uv.lock`. | Every guard in this phase needs a runner, and a runner whose dependencies depend on the machine is a guard that fails for the wrong reason. | The command runs from the repository root and reports zero failures on the fixed tree. | `tests/`, `pyproject.toml`, `uv.lock`, `.python-version`, `README.md` | - | Done |
 | P1.5 | Guard: skill frontmatter | Assert that every skill file under `skills/` has valid frontmatter with `name` and `description`. | Prevents the current defect from recurring silently. | The test fails when a frontmatter block is removed and passes when it is restored. | `tests/` | P1.1, P1.4 | Done |
 | P1.6 | Guard: declared domains | Assert that every domain declared `Implemented` in `AGENTS.md` exists and holds at least one file; that a domain declared `Planned` may be absent — git cannot track an empty directory, so a fresh checkout does not have it — and holds no files when it is present; and that every directory under `skills/` holding files is declared. | The three planned domains were declared without content and nothing checked the declaration against the tree. A guard that demanded the directory to exist would fail on every fresh checkout, and a guard that fails on a clean clone is a guard that gets disabled. | Adding a domain folder that holds files without declaring it fails the test; emptying an implemented domain fails it; marking a domain that holds content as planned fails it too. | `tests/test_declared_domains.py`, `AGENTS.md` | P1.4 | Done |
-| P1.7 | Guard: named skills | Assert that every skill named in the roadmap exists on disk or is explicitly marked `Planned`. | The old roadmap listed twelve skills that never existed. | Naming a non-existent skill without the `Planned` marker fails the test. | `tests/`, `docs/roadmap.md` | P1.4 | Planned |
+| P1.7 | Guard: named skills | Assert that every skill the roadmap names exists on disk or is marked `Planned`: the skill inventory - a table with a `Skill` column - declares every skill the core has or plans, and a skill named in the prose of a roadmap row must exist unless that row marks it planned. | The old roadmap named twelve skills that never existed. A name without a skill behind it is a promise written in a table, and a promise in a table is how a plan starts lying. | Naming a skill that does not exist without the `Planned` marker fails the test; a skill that exists on disk and the inventory does not declare fails it too. | `tests/test_named_skills.py`, `docs/roadmap.md` | P1.4 | Done |
 | P1.8 | Guard: documented paths | Assert that every path named in `README.md`, `AGENTS.md`, `CORE.md`, `CORE_RULES.md`, `installer/README.md` and `docs/*.md` resolves on disk, unless the line that names it marks it absent; `docs/changelog.md` is out of scope because it records what used to be. | This is the mechanical guard for rule 4, "docs must not lie", and the proof that the gate points to something real. The absence markers are the words the repository already uses - planned, reserved, empty, untracked, removed - plus a negation right before the token. | Breaking a path that is not marked absent fails the test; a path marked absent, a placeholder, a home path or a URL does not; the suite is green on a fresh checkout, where only git-tracked paths exist. | `tests/test_documented_paths.py` | P1.4 | Done |
 | P1.9 | Guard: no duplicated rule sets | Assert that no two files under `skills/` are byte-identical copies of the same upstream rule set. | The duplication is the defect this phase removes. | Reintroducing the duplicate fails the test. | `tests/test_rule_set_integrity.py` | P1.3, P1.4 | Done |
 | P1.10 | CI workflow | Add a workflow that runs the canonical test command on every push. | A guard that only runs locally is a guard that silently stops running. | The workflow runs the suite and blocks the push on failure. | `.github/workflows/` | P1.4, P1.5, P1.6, P1.7, P1.8, P1.9 | Planned |
@@ -143,12 +143,13 @@ Goal: remove the remaining known deviations and close the open measurements.
 
 ---
 
-## Planned skills by domain
+## Skills by domain
 
-None of these exist on disk. Each is `Planned` and will be delivered by the phase noted.
+Every skill the core has or plans. A skill marked `Implemented` exists on disk; a skill marked `Planned` does not yet, and will be delivered by the phase noted.
 
 | Domain | Skill | State | Phase |
 |---|---|---|---|
+| AI Governance | `ai-governance` | Implemented | P1.1 |
 | AI Governance | `policy-check` | Planned | P3.6 |
 | AI Governance | `decision-ledger` | Planned | P3.6 |
 | AI Governance | `remote-auth` | Planned | P3.6 |
@@ -166,6 +167,6 @@ None of these exist on disk. Each is `Planned` and will be delivered by the phas
 
 ## Next immediate actions
 
-1. **P1.7 - Guard: named skills.** Every skill the roadmap names must exist on disk or be marked `Planned`; the old roadmap named twelve skills that never existed.
-2. **P1.10 - CI workflow.** A guard that only runs locally is a guard that silently stops running; this is also where the enforcement of the authorization clause could live. A CI run is a fresh checkout, so it also proves the suite is green where git cannot track an empty directory.
-3. **P1.11 - Sources of record.** Every skill that relies on an external standard declares it under a `## Sources` heading, and a guard asserts that no URL enters a skill body without being listed there.
+1. **P1.10 - CI workflow.** A guard that only runs locally is a guard that silently stops running; this is also where the enforcement of the authorization clause could live. A CI run is a fresh checkout, so it also proves the suite is green where git cannot track an empty directory.
+2. **P1.11 - Sources of record.** Every skill that relies on an external standard declares it under a `## Sources` heading, and a guard asserts that no URL enters a skill body without being listed there.
+3. **P2.1 - Publication target.** The repository has never been published: decide whether it becomes a public remote, a private one, or stays unpublished. This one is an operator decision, not a technical step.
