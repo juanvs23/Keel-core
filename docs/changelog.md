@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-13 - The project's intent, written down
+- CORE.md, README.md, docs/context.md: the intent of the project stated in the entry points - prevent bad practice, doubt every claim, verify against current sources, analyze before acting, treat every failure as part of the process, and fix the defect rather than the measurement
+- docs/roadmap.md: Phase 1 retitled from "enforceable" to "checkable", because a check is evidence and not enforcement; the phase rule now states that a failing guard is fixed in the defect and never in the assertion (upstream rule 16)
+- docs/roadmap.md: new step `P1.11` - Sources of record, which operationalizes rule 2: every external standard a skill relies on is declared with its URL, and a guard fails when a skill cites a URL it does not declare
+
 ## 2026-11-13 - Controlled Python toolchain with uv
 - pyproject.toml: uv-managed project metadata; no build system and no runtime dependencies, because Keel-core ships Markdown, not a library
 - uv.lock: the locked resolution, so the suite never depends on what happens to be installed on a given machine

@@ -3,6 +3,8 @@
 ## Purpose
 Keel-core replaces the massive gentle-ai load of ~24k tokens with an on-demand modular system with clear token budget.
 
+The project exists to prevent bad practice, not to police it: doubt every claim, verify it against current sources, analyze before acting, and treat every failure as part of the process. A failing check is a successful measurement - the defect is fixed, never the check (upstream rule 16).
+
 ## Ecosystem
 - Keel-core: Apache 2.0 modular core. In development, **not published**: no git remote is configured.
 - xms-keel: **planned** downstream (stable track). Does not exist yet; license undecided.
@@ -21,7 +23,7 @@ Only the first domain has content; the other three are empty directories.
 | Component | State | Evidence |
 |---|---|---|
 | `CORE_RULES.md` (10 global rules) | Implemented | Present; maps to upstream rules 1, 5, 6, 9, 10, 12, 13, 14, 15, 16 |
-| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 882 words, roughly 1.5k tokens; `/cost` measurement pending (`P4.5`) |
+| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 950 words, roughly 1.5k tokens; `/cost` measurement pending (`P4.5`) |
 | `skills/ai-governance/` content | Implemented | `skills/ai-governance/SKILL.md`, `skills/ai-governance/development-rules.md` (16 rules), `skills/ai-governance/MANIFESTO.md`, 6 templates under `skills/ai-governance/templates/` |
 | `live/FEEDBACK-LEDGER.md` | Implemented | Present; Profile A mirror required by upstream rule 12 |
 | `persona/PERSONA.template.md` | Partial | Present, but written in Spanish (see Known Issues) |
