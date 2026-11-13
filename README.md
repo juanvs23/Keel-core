@@ -56,10 +56,12 @@ The ordered plan to close each gap is `docs/roadmap.md`.
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -v
 ```
 
-The canonical command, run from the repository root, with no install step. It needs Python 3.11+ and PyYAML. These tests are the mechanical guard for the contracts this repository ships: a rule with no guard is a promise, not a check.
+The canonical command, run from the repository root. `uv` resolves the interpreter from `.python-version`, syncs the environment from `pyproject.toml` and `uv.lock`, and runs the suite: there is no manual activation and no `pip install`. The dependency set is declared and locked, so a test never depends on what happens to be installed on a given machine.
+
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.11+ (`uv python install 3.14` fetches it when the machine lacks it). These tests are the mechanical guard for the contracts this repository ships: a rule with no guard is a promise, not a check.
 
 ## Quick start
 
