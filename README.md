@@ -3,16 +3,20 @@
 Modular core of skills and tools for multi-harness: Claude Code, OpenCode, Codex, Pi.
 
 **Ecosystem**
-- `Keel-core` → stable core, Apache 2.0 license
-- `xms-keel` → stable downstream, receives only stable releases from core
-- `coltman-keel` → modern downstream, receives latest features from core, Apache 2.0 license
+- `Keel-core` — Apache 2.0. In development, not yet published: no git remote is configured.
+- `xms-keel` — planned downstream (stable track). Does not exist yet.
+- `coltman-keel` — planned downstream (recent-features track). Does not exist yet.
+
+Downstream consumption is not possible today; see [Current state](#current-state) and `docs/roadmap.md`.
 
 ## Domains
 
-1. **AI Governance** - policies, traceability, remote authorization, cross-project decisions
-2. **Best Practices and Development** - dev-governance rules, condensed ODD, work units
-3. **Security and Pentesting** - OWASP playbooks, auth, API, infrastructure with explicit authorization
-4. **Advanced Development Agents** - model-tiered executors, risk reviewers, loops
+1. **AI Governance** (`skills/ai-governance/`) — **implemented**: policies, traceability, remote authorization, cross-project decisions
+2. **Best Practices and Development** — **planned**: dev-governance rules, condensed ODD, work units
+3. **Security and Pentesting** — **planned**: OWASP playbooks, auth, API, infrastructure with explicit authorization
+4. **Advanced Development Agents** — **planned**: model-tiered executors, risk reviewers, loops
+
+Only the first domain has content. The other three are declared in `docs/roadmap.md` (Phase 3); their directories exist but hold no files, and git cannot track an empty directory.
 
 ## Token Budget Principle
 
@@ -21,21 +25,48 @@ Level 2 per-project core <4k tokens.
 Level 3 agents by description only.
 Level 4 skills on demand.
 
+Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 859 words, roughly 1.5k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
+
 ## Structure
 
-- `skills/` - on-demand skills by domain
-- `agents/` - agent definitions per harness
-- `tools/` - helpers and scripts
-- `docs/` - context, roadmap, changelog
+- `skills/` — on-demand skills by domain (one domain implemented: `skills/ai-governance/`)
+- `agents/` — agent definitions per harness (reserved, currently empty)
+- `tools/` — helpers and scripts (reserved, currently empty)
+- `docs/` — context, roadmap, changelog
+- `persona/` — persona template for the operator's voice
+- `live/` — `live/FEEDBACK-LEDGER.md`, the Profile A memory mirror
+- `installer/` — dependency check script and its README
+
+## Current state
+
+Works today:
+- The global rule set (`CORE_RULES.md`, 10 condensed rules) and the always-on core files.
+- The `ai-governance` skill content: 16 upstream rules, templates, manifesto.
+- The Profile A feedback ledger (`live/FEEDBACK-LEDGER.md`).
+- `bash installer/install.sh` — a dependency **check** for `engram` and `codegraph`.
+
+Does not work today:
+- **Skill loading**: `skills/ai-governance/SKILL.md` has no YAML frontmatter, so no skill loader can discover it.
+- **Guards**: no test suite, no lint config, no CI, and nothing verifies that the shipped rules or declared domains exist.
+- **Distribution**: no git remote, no npm package; harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
+- **The three planned domains** and the agent definitions in `agents/`.
+
+The ordered plan to close each gap is `docs/roadmap.md`.
 
 ## Quick start
 
+There is no npm package and no `package.json` in this repository. The only command that exists today is:
+
 ```bash
-git clone <repo>
-npm run setup
+bash installer/install.sh
 ```
+
+It verifies that the `engram` and `codegraph` binaries are present and prints install guidance for missing ones. It installs nothing, writes no harness configuration, creates no symlinks, and wires no MCP servers.
+
+Harness installation — copying the always-on core into `~/.claude/`, `~/.codex/`, and the other harness targets — is **not implemented yet** (roadmap Phase 2).
 
 ## License
 
-Apache 2.0 - Keel-core and coltman-keel
-xms-keel: internal XPERIENCE license
+Apache 2.0 for Keel-core (`LICENSE`).
+
+The licenses of the planned downstream repositories (`xms-keel`, `coltman-keel`) are undecided and will be recorded when those repositories exist.
