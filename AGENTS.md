@@ -21,10 +21,10 @@
 Implemented:
 - `skills/ai-governance/`
 
-Planned (no content — the directories exist but hold no files, and git cannot track an empty directory; see `docs/roadmap.md` Phase 3):
-- `skills/best-practices-development/`
-- `skills/security-pentesting/`
-- `skills/advanced-development-agents/`
+Planned (no content — git cannot track an empty directory, so a fresh clone does not have them; see `docs/roadmap.md` Phase 3):
+- `skills/best-practices-development/` — planned
+- `skills/security-pentesting/` — planned
+- `skills/advanced-development-agents/` — planned
 
 ## Conventions
 - Conventional commits
