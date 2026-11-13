@@ -5,7 +5,7 @@ Central core for modular AI skills and tools.
 ## Purpose
 Keep AI-assisted work honest, in as few tokens as possible.
 
-The rules exist so that bad practice has nowhere to hide: doubt every claim, verify it against current sources, analyze before acting, and treat every failure as part of the process. When a check fails, the defect is fixed, never the check.
+The credo of the core - the direction every rule serves - is in [`CORE_RULES.md`](CORE_RULES.md). It is the only statement of intent; this file describes how the system is built.
 
 The system is token-budgeted and multi-harness: AI governance, best practices, security and advanced agents, under a ceiling that keeps the always-on core small.
 
@@ -16,7 +16,7 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 ## Architecture
 
 ### Levels
-1. **Global core** <3k tokens, always active — **implemented**. The always-on set is `AGENTS.md` + `CORE.md` + `CORE_RULES.md`, measured at 950 words (~1.5k tokens), well under the ceiling.
+1. **Global core** <3k tokens, always active — **implemented**. The always-on set is `AGENTS.md` + `CORE.md` + `CORE_RULES.md`, measured at 998 words (~1.7k tokens), well under the ceiling.
 2. **Project core** <4k tokens, @import per repo — **planned**. No project-core file is shipped.
 3. **Agents** loaded by description — **planned**. `agents/` is empty.
 4. **Skills** on demand — **implemented**. `skills/ai-governance/SKILL.md` carries valid Agent Skills frontmatter, so a loader can discover it. No harness has it installed yet, because the installer does not install anything (Phase 2).
