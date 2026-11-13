@@ -26,7 +26,7 @@ Only the first domain has content; the other three are empty directories.
 | The core credo | Implemented | Five clauses in `CORE_RULES.md`: objective, entry criteria, boundary, default, remedy |
 | Gate table | Implemented | `CORE_RULES.md` routes every on-demand unit to the condition that opens it |
 | Contract registry | Implemented | `docs/contracts.md` maps each clause to its rules, its verification and its registered gaps |
-| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 1134 words, roughly 1.8k tokens; `/cost` measurement pending (`P4.5`) |
+| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 1140 words, roughly 1.8k tokens; `/cost` measurement pending (`P4.5`) |
 | `skills/ai-governance/` content | Implemented | `skills/ai-governance/SKILL.md`, `skills/ai-governance/development-rules.md` (16 rules), `skills/ai-governance/MANIFESTO.md`, 6 templates under `skills/ai-governance/templates/` |
 | `live/FEEDBACK-LEDGER.md` | Implemented | Present; Profile A mirror required by upstream rule 12 |
 | `persona/PERSONA.template.md` | Partial | Present, but written in Spanish (see Known Issues) |
@@ -35,10 +35,10 @@ Only the first domain has content; the other three are empty directories.
 | `agents/` | Empty | Directory exists, no agent definitions |
 | `tools/` | Implemented | `tools/sync-governance-rules.sh`, the only sanctioned way to re-import the rule set |
 | Governance rule set | Implemented | One imported copy at `skills/ai-governance/development-rules.md`, pinned by sha256 and guarded by `tests/test_rule_set_integrity.py` |
-| `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
-| `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
-| `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; directory is empty — git cannot track an empty directory |
-| Test suite / guards | Partial | `tests/` with three guards (skill frontmatter, rule-set integrity, documented paths); no CI, no lint config |
+| `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
+| `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
+| `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
+| Test suite / guards | Partial | `tests/` with four guards (skill frontmatter, rule-set integrity, documented paths, declared domains); no CI, no lint config |
 | Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; `uv run` is the canonical command and the only dependency set is declared and locked |
 | Distribution (remote, npm package, harness install) | Planned | `git remote -v` is empty; no `package.json` |
 
@@ -56,7 +56,7 @@ Only the first domain has content; the other three are empty directories.
 
 ## Known Issues
 Repository deviations:
-- Partial guard coverage: the skill frontmatter contract, the governance rule set and the documented paths are guarded (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`), but the declared domains and the named skills are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
+- Partial guard coverage: the skill frontmatter contract, the governance rule set, the documented paths and the declared domains are guarded (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`), but the named skills are not. Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
 - No git remote and no published package: downstream consumption is not possible yet.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.

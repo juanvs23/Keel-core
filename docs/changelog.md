@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-13 - The declared domains and the tree agree
+- tests/test_declared_domains.py: new guard. `AGENTS.md` owns the domain list, and the tree must agree with it in both directions: a domain declared `Implemented` exists and holds at least one file; a domain declared `Planned` may be absent - git cannot track an empty directory, so a fresh checkout does not have it - and holds no files when it is present; and every directory under `skills/` holding files is declared
+- Content means tracked files plus untracked files that are not ignored. Ignored files are caches, not a domain. Without git metadata the filesystem is the only source of truth
+- The three planned domains were real directories holding no files: declaring them `Planned` is honest, declaring them `Implemented` would have been a lie, and a guard that demanded the directory to exist would have failed on every fresh checkout
+- docs/roadmap.md: `P1.6` marked Done
+- docs/contracts.md: the clause "always seeking truth and efficiency" gained its first verification; the gap "the declared domains are not checked against the tree" is closed and replaced by the one about named skills
+- docs/context.md, README.md, CORE.md: the guard count and the always-on word count updated (1140 words)
+
 ## 2026-11-13 - The guards survive a fresh checkout
 - The documented-paths guard was run against a fresh checkout and failed on four paths: the three planned domains in `AGENTS.md`, and `agents/` in the Phase 3 exit criteria of the roadmap. Git cannot track an empty directory, so those paths exist in a working tree and do not exist in a clone. A guard that fails on a clean clone is a guard that gets disabled
 - The four defects were fixed in the documents, not in the guard: each planned domain now marks its own absence on the line that names it, and the Phase 3 exit criteria says those criteria are not met yet
