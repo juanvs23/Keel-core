@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-13 - The guards survive a fresh checkout
+- The documented-paths guard was run against a fresh checkout and failed on four paths: the three planned domains in `AGENTS.md`, and `agents/` in the Phase 3 exit criteria of the roadmap. Git cannot track an empty directory, so those paths exist in a working tree and do not exist in a clone. A guard that fails on a clean clone is a guard that gets disabled
+- The four defects were fixed in the documents, not in the guard: each planned domain now marks its own absence on the line that names it, and the Phase 3 exit criteria says those criteria are not met yet
+- AGENTS.md: the planned-domains list states that a fresh clone does not have those directories, instead of claiming the directories exist
+- docs/roadmap.md: the Phase 1 exit criteria now require the suite to be green on a fresh checkout, and the acceptance criterion of `P1.8` says the same
+
 ## 2026-11-13 - The documentation is checked against the tree
 - tests/test_documented_paths.py: new guard. Every path named in the documentation must resolve, unless the line that names it marks it absent with the words the repository already uses - planned, reserved, empty, untracked, removed - or a negation right before the token. `docs/changelog.md` is out of scope: it records what used to be, and rewriting history to satisfy a path checker is the lie this guard exists to prevent
 - The guard found four real defects on its first run, all fixed in the documentation and not in the guard: `AGENTS.md` and `installer/README.md` named `opencode.json` without saying it is a harness config, now `~/.config/opencode/opencode.json`; two bare file names in the roadmap, `SKILL.md` and `development-rules.sha256`, now the paths they mean
