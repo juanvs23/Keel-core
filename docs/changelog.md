@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-13 - Loadable governance skill (P1.1, P1.4, P1.5)
+- skills/ai-governance/SKILL.md: YAML frontmatter following the Agent Skills open standard (`name` matching the directory name, `description` stating what it does and when it applies, `license`, and the repository's `status`/`contract`/`tools` under `metadata`); the body no longer claims the rules are "propagated to Keel-core via sync", because no sync mechanism exists
+- tests/test_skill_frontmatter.py: new guard for the frontmatter contract - required fields, naming rules, directory match, description bounds, optional field shapes, and a check that the guard is not vacuous on an empty tree
+- tests/: test runner skeleton; the canonical command is `python3 -m unittest discover -s tests -v`
+- README.md: canonical test command and updated current state
+- AGENTS.md: canonical test command declared
+- docs/context.md: implementation status and known issues updated (the missing frontmatter deviation is closed)
+- docs/roadmap.md: `P1.1`, `P1.4` and `P1.5` marked Done; a `State` column added to every phase table
+
 ## 2026-11-13 - Documentation honesty pass
 - README.md: ecosystem marked unpublished (no git remote); downstream repos marked planned; domains marked implemented/planned; empty `agents/` and `tools/` marked reserved; `npm run setup` removed (no npm package, no `package.json`); installer described as a dependency check; "Current state" section added; downstream licenses marked undecided
 - AGENTS.md: three contentless domains moved to "Planned"; delegation roles marked as planned with `agents/` empty; harness paths marked as installer targets

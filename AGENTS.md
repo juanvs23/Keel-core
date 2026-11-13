@@ -14,6 +14,9 @@
 4. Docs must not lie: update docs in same work unit
 5. Immutable evidence: test fails = defect, do not mask results
 
+## Commands
+- Tests: `python3 -m unittest discover -s tests -v` — from the repository root, no install step
+
 ## Domains
 Implemented:
 - `skills/ai-governance/`
