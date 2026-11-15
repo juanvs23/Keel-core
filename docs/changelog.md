@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-14 - Every skill declares its sources of record
+- tests/test_declared_sources.py: new guard. Every shipped skill has a `## Sources` section, every URL in every Markdown file in its skill body is declared there, and every declared source is used outside the source list. The guard also proves it is not vacuous, and it reads local files only
+- skills/ai-governance/SKILL.md: new `## Sources` section declaring the Agent Skills open standard (`https://agentskills.io/specification.md`) and the changelog format (`https://keepachangelog.com/en/1.1.0/`). The inline citations remain, so each declaration points to a standard the skill actually relies on
+- docs/roadmap.md: `P1.11` marked Done; the Phase 1 status and the next immediate action now point to the publication decision (`P2.1`)
+- docs/contracts.md: the clause "we do not reinvent the wheel" is now Verified for the one pinned rule-set copy and the declared sources of record; the registry counts were updated
+- docs/context.md, README.md: the guard count updated to seven and the declared-sources guard named
+- `P1.11` declares the external standards a skill cites, but it does not watch the upstream: `dev-governance-kit` is still re-imported by its owner on demand, with no mechanical check for upstream changes
+
 ## 2026-11-13 - The suite runs from one command, and the CI runs that one
 - tools/run-guards.sh: new. The canonical command has an owner now: the script writes it once, runs it from the repository root whatever the current directory is, and resolves the interpreter and the locked dependencies through `uv`
 - .github/workflows/guards.yml: new. The suite runs on every push and on every pull request, through the script. The third-party action is pinned to a commit SHA as its own documentation recommends; the first-party action uses its major tag

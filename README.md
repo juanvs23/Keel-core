@@ -46,10 +46,10 @@ Works today:
 - The `ai-governance` skill file: valid Agent Skills frontmatter, so a loader can discover it, plus the 16 upstream rules, templates and manifesto.
 - The Profile A feedback ledger (`live/FEEDBACK-LEDGER.md`).
 - `bash installer/install.sh` — a dependency **check** for `engram` and `codegraph`.
-- Six guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills and the canonical command (`tests/`).
+- Seven guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources (`tests/`).
 
 Does not work today:
-- **Guard coverage**: the suite has six guards (the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills and the canonical command). Nothing yet runs the suite automatically - the CI workflow exists, but the repository has no remote - and no skill declares its sources of record.
+- **Guard coverage**: the suite has seven guards (the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources). Every skill declares the external sources it cites. Nothing yet runs the suite automatically - the CI workflow exists, but the repository has no remote.
 - **Distribution**: no git remote, no npm package; harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 
