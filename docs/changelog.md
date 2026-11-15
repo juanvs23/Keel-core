@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-14 - The core is public, and the guards now run on every push
+- The public repository now exists at `https://github.com/juanvs23/Keel-core`. GitHub detects the license as Apache-2.0 from the repository's own `LICENSE`
+- Both branches were pushed: `main` is the default branch and still holds the old tree; the current work - Phase 0, all of Phase 1, `P1.11` and the publication decision - lives on `feat/docs-truth-pass` and has not been merged into `main`
+- The first push to `main` produced no CI run because GitHub Actions was still enabling on the freshly created repository. The `feat/docs-truth-pass` push produced the first GitHub Actions run of the guard suite, and it was green: the proof `P1.10` was waiting for
+- Branch protection is active on `main`: the `Guard suite` status check is required in strict mode, pull requests are required, zero approving reviews are needed so a solo maintainer is not deadlocked, administrators are included, and force-pushes and deletions are disabled
+- docs/roadmap.md: `P2.1` marked Done; the Distribution table, Active line and next actions now record the public remote, the pending merge decision and `P2.2` as the next technical step
+- docs/contracts.md: the CI-execution gap is closed. The clause "always seeking truth and efficiency" is now Verified by the executed workflow and the required branch-protection check; the unenforceable human approval of sensitive paths is restated as a standing review gap
+- docs/context.md, README.md, CORE.md: the repository is documented as published, with the guard suite running on every push and pull request and the missing package and harness installation still named as gaps
+
 ## 2026-11-14 - The core is public, and the remote is the next action
 - The operator decided that Keel-core is a public project under Apache 2.0. `LICENSE` contains the Apache License 2.0 text
 - docs/roadmap.md: the decision is recorded in the distribution table and in `P2.1`; the distribution state now distinguishes the public target from the factual absence of a git remote
