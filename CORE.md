@@ -10,7 +10,7 @@ The credo of the core - the direction every rule serves - is in [`CORE_RULES.md`
 The system is token-budgeted and multi-harness: AI governance, best practices, security and advanced agents, under a ceiling that keeps the always-on core small.
 
 ## Ecosystem
-- Keel-core: Apache 2.0, public by decision. In development and not yet published: no git remote is configured.
+- Keel-core: Apache 2.0, published publicly at `https://github.com/juanvs23/Keel-core`. The current work lives on **feat/docs-truth-pass** and awaits the merge decision into `main`.
 - xms-keel, coltman-keel: planned downstreams. Neither exists yet; licenses undecided.
 
 ## Architecture
@@ -41,7 +41,7 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 - `docs/roadmap.md` — distribution plan
 
 ## Integration
-**Not consumable today.** No git remote is configured, no npm package exists, and no installer writes into a harness. Downstream consumption is planned (roadmap Phase 2).
+**Not consumable today.** The repository is public at `https://github.com/juanvs23/Keel-core`, but no npm package exists and no installer writes into a harness. Downstream consumption is planned (roadmap Phase 2).
 
 The upstream relationship that does exist: `dev-governance-kit` owns the 16-rule set, and Keel-core holds a **manual copy** of it — two byte-identical files in this repository plus a third upstream, with **no synchronization mechanism**, so drift would be silent. That is a recorded deviation, not a designed mechanism; resolution is roadmap step `P1.3`.
 

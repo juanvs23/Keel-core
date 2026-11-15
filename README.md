@@ -5,7 +5,7 @@ Modular core of skills and tools for multi-harness: Claude Code, OpenCode, Codex
 **The credo** - the direction every rule serves - is in [`CORE_RULES.md`](CORE_RULES.md). It is the only statement of intent in this repository.
 
 **Ecosystem**
-- `Keel-core` — Public by decision under Apache 2.0. In development and not yet published: no git remote is configured.
+- `Keel-core` — Published publicly at `https://github.com/juanvs23/Keel-core` under Apache 2.0. The current work lives on **feat/docs-truth-pass** and awaits the merge decision into `main`.
 - `xms-keel` — planned downstream (stable track). Does not exist yet.
 - `coltman-keel` — planned downstream (recent-features track). Does not exist yet.
 
@@ -49,8 +49,8 @@ Works today:
 - Seven guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources (`tests/`).
 
 Does not work today:
-- **Guard coverage**: the suite has seven guards (the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources). Every skill declares the external sources it cites. Nothing yet runs the suite automatically - the CI workflow exists, but the repository has no remote.
-- **Distribution**: no git remote and no npm package (`package.json` does not exist); harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented. The public remote and first push remain pending (`P2.1`).
+- **Guard coverage**: the suite has seven guards (the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources). Every skill declares the external sources it cites. The suite runs on every push and pull request; the first public run was green, and `main` requires the `Guard suite` check to merge. Coverage of the planned domains and agents remains future work because those artifacts do not exist yet.
+- **Distribution**: the repository is public, but there is no npm package (`package.json` does not exist) and harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 
 The ordered plan to close each gap is `docs/roadmap.md`.
