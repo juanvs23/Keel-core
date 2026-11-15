@@ -38,7 +38,7 @@ Only the first domain has content; the other three are empty directories.
 | `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
 | `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
 | `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
-| Test suite / guards | Partial | `tests/` with six guards (skill frontmatter, rule-set integrity, documented paths, declared domains, named skills, canonical command); no lint config |
+| Test suite / guards | Partial | `tests/` with seven guards (skill frontmatter, rule-set integrity, documented paths, declared domains, named skills, canonical command, declared sources); no lint config |
 | CI workflow | Partial | `.github/workflows/guards.yml` runs the suite on every push and on every pull request, but the repository has no remote, so nothing executes it yet (`P2.1`) |
 | Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; the canonical command is `bash tools/run-guards.sh` and the only dependency set is declared and locked |
 | Distribution (remote, npm package, harness install) | Planned | `git remote -v` is empty; no `package.json` |
@@ -58,7 +58,7 @@ Only the first domain has content; the other three are empty directories.
 
 ## Known Issues
 Repository deviations:
-- Guard coverage: the suite has six guards and they cover the skill contract, the rule set, the documented paths, the declared domains, the named skills and the canonical command (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`, `tests/test_canonical_command.py`). What is missing is execution: the CI workflow exists, but the repository has no remote, so nothing runs the suite automatically (`P2.1`). Every gap against the credo is registered in `docs/contracts.md` with its slot.
+- Guard coverage: the suite has seven guards and they cover the skill contract, the rule set, the documented paths, the declared domains, the named skills, the canonical command and the declared sources (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`, `tests/test_canonical_command.py`, `tests/test_declared_sources.py`). What is missing is execution: the CI workflow exists, but the repository has no remote, so nothing runs the suite automatically (`P2.1`). Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
 - No git remote and no published package: downstream consumption is not possible yet.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.

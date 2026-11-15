@@ -20,6 +20,11 @@ This skill provides the governance rules and development practices that form the
 - `development-rules.md` - 16 always-on development rules
 - `MANIFESTO.md` - design rationale
 
+## Sources
+
+- `https://agentskills.io/specification.md` - Source of the Agent Skills open standard behind this skill's frontmatter contract.
+- `https://keepachangelog.com/en/1.1.0/` - Source of the format used by the changelog template.
+
 ## Usage
 
 Load rules before any non-trivial code change. Rules govern how tasks are approached, not one-off procedures.
