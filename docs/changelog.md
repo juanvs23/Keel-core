@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-14 - The core is public, and the remote is the next action
+- The operator decided that Keel-core is a public project under Apache 2.0. `LICENSE` contains the Apache License 2.0 text
+- docs/roadmap.md: the decision is recorded in the distribution table and in `P2.1`; the distribution state now distinguishes the public target from the factual absence of a git remote
+- docs/context.md, README.md: the public target is recorded while the repository remains unpublished: no git remote, no npm package and no implemented harness installation
+- `P2.1` moves from Planned to Next because the public remote and first push still do not exist; the remaining action is to create the remote and push the branch after the operator provides the destination and authorizes publication
+- No git remote was created and nothing was pushed in this work unit
+
 ## 2026-11-14 - Every skill declares its sources of record
 - tests/test_declared_sources.py: new guard. Every shipped skill has a `## Sources` section, every URL in every Markdown file in its skill body is declared there, and every declared source is used outside the source list. The guard also proves it is not vacuous, and it reads local files only
 - skills/ai-governance/SKILL.md: new `## Sources` section declaring the Agent Skills open standard (`https://agentskills.io/specification.md`) and the changelog format (`https://keepachangelog.com/en/1.1.0/`). The inline citations remain, so each declaration points to a standard the skill actually relies on

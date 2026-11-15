@@ -10,7 +10,7 @@ The credo of the core - the direction every rule serves - is in [`CORE_RULES.md`
 The system is token-budgeted and multi-harness: AI governance, best practices, security and advanced agents, under a ceiling that keeps the always-on core small.
 
 ## Ecosystem
-- Keel-core: Apache 2.0. In development, unpublished — no git remote.
+- Keel-core: Apache 2.0, public by decision. In development and not yet published: no git remote is configured.
 - xms-keel, coltman-keel: planned downstreams. Neither exists yet; licenses undecided.
 
 ## Architecture

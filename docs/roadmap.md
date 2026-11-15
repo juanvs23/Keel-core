@@ -21,7 +21,7 @@
 
 **Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 6 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner), `P1.5` (frontmatter guard), `P1.2` (rule-set ownership), `P1.3` (single source of truth for the rules), `P1.9` (no duplicated rule sets), `P1.8` (documented paths), `P1.6` (declared domains), `P1.7` (named skills), `P1.10` (CI workflow) and `P1.11` (sources of record); the core credo landed as the single statement of intent, with the gate table (`P1.12`) and the contract registry (`P1.13`).
 
-**Active**: Phase 1 — making the rules checkable and the skill loadable. The Phase 1 work on disk is complete; the CI proof of it still waits on the publication decision (`P2.1`), which is the next step.
+**Active**: Phase 2 - Distribution. The Phase 1 work on disk is complete, and the publication decision is recorded: Keel-core is public under Apache 2.0. The remaining action is creating the public remote (`P2.1`), which the CI proof of Phase 1 and every downstream consumption wait on.
 
 **Blocked**: the Engram MCP `mem_save` session registration is an environment dependency, not a roadmap deliverable. It is recorded in `docs/context.md` Known Issues and stays out of the deliverable list.
 
@@ -29,7 +29,7 @@
 
 | Repo | Role | State |
 |---|---|---|
-| Keel-core | Stable core, Apache 2.0 | In development, unpublished (no git remote) |
+| Keel-core | Stable core, Apache 2.0 | Public by decision under Apache 2.0; not yet published (no git remote) |
 | xms-keel | Downstream, stable track | Planned, does not exist |
 | coltman-keel | Downstream, recent-features track | Planned, does not exist |
 
@@ -90,7 +90,7 @@ Goal: the core can actually reach a harness.
 
 | ID | Title | What | Why | Acceptance | Files | Depends on | State |
 |---|---|---|---|---|---|---|---|
-| P2.1 | Decide the publication target | Decide whether Keel-core becomes a public git remote, a private one, or stays unpublished. | The repository has never been published, so nothing downstream can pull it. | The decision is recorded and a remote is configured, or the unpublished status is deliberately documented. | `docs/context.md`, `README.md` | P1.2 | Planned |
+| P2.1 | Decide the publication target | Record the publication decision (public, Apache 2.0) and create the public remote for it. | The repository has never been published, so nothing downstream can pull it and the CI workflow has nothing to execute. | The decision (public, Apache 2.0) is recorded in the repository's own documentation, and a public remote exists with the first push on it; branch protection lives on that remote. | `docs/roadmap.md`, `docs/context.md`, `README.md`, `docs/changelog.md` | P1.2 | Next |
 | P2.2 | Define the installer contract | Write down what the installer must do (install skills, write harness blocks, symlink the persona and core, configure MCP servers) versus what it only checks today. | The script's contract today is a single sentence that was wrong. | The contract is written in `installer/README.md` and the script matches it. | `installer/README.md`, `installer/install.sh` | - | Planned |
 | P2.3 | Install into Claude Code | Implement the installer writing the always-on core into a target harness, Claude Code first: `~/.claude/`. | Claude Code is the primary harness named in the stack. | Running it on a clean environment produces the expected files, and running it twice changes nothing. | `installer/install.sh` | P2.2, P2.1 | Planned |
 | P2.4 | Extend to the other harnesses | Extend the installer to OpenCode, Codex and Pi. | The core claims multi-harness support. | Each harness target has a test or a documented manual verification. | `installer/install.sh`, `installer/README.md` | P2.3 | Planned |
@@ -169,4 +169,5 @@ Every skill the core has or plans. A skill marked `Implemented` exists on disk; 
 
 ## Next immediate actions
 
-1. **P2.1 - Publication target.** The repository has never been published: decide whether it becomes a public remote, a private one, or stays unpublished. This operator decision is the next action, and it is also what makes the CI workflow run: until there is a remote, a push is not a proof.
+1. **P2.1 - Public remote and first push.** The publication decision is recorded: Keel-core is public under Apache 2.0. The remaining action is creating the public remote and pushing the branch, which requires the destination (owner and repository name) and the operator's authorization to publish. Until the remote exists, a push is not a proof and the CI workflow has nothing to execute.
+2. **P2.2 - Installer contract.** The next roadmap step after P2.1 is to define the installer's required behavior before implementing harness installation.

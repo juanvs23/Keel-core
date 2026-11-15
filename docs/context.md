@@ -6,7 +6,7 @@ Keel-core replaces the massive gentle-ai load of ~24k tokens with an on-demand m
 The credo of the project - the direction every rule serves - is the "The point" section of `CORE_RULES.md`, and it is the only statement of intent in this repository. In practice it means: the rules exist so that bad practice has nowhere to hide, and a failing check is a successful measurement - the defect is fixed, never the check (upstream rule 16).
 
 ## Ecosystem
-- Keel-core: Apache 2.0 modular core. In development, **not published**: no git remote is configured.
+- Keel-core: Apache 2.0 modular core, **public by decision**. In development and **not published**: no git remote is configured.
 - xms-keel: **planned** downstream (stable track). Does not exist yet; license undecided.
 - coltman-keel: **planned** downstream (recent-features track). Does not exist yet; license undecided.
 
@@ -41,7 +41,7 @@ Only the first domain has content; the other three are empty directories.
 | Test suite / guards | Partial | `tests/` with seven guards (skill frontmatter, rule-set integrity, documented paths, declared domains, named skills, canonical command, declared sources); no lint config |
 | CI workflow | Partial | `.github/workflows/guards.yml` runs the suite on every push and on every pull request, but the repository has no remote, so nothing executes it yet (`P2.1`) |
 | Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; the canonical command is `bash tools/run-guards.sh` and the only dependency set is declared and locked |
-| Distribution (remote, npm package, harness install) | Planned | `git remote -v` is empty; no `package.json` |
+| Distribution (remote, npm package, harness install) | Planned | Public under Apache 2.0 by decision; `git remote -v` is still empty, so the remote and first push are pending (`P2.1`); no `package.json` exists |
 
 ## Vocabulary
 - Global core: always active
@@ -60,7 +60,7 @@ Only the first domain has content; the other three are empty directories.
 Repository deviations:
 - Guard coverage: the suite has seven guards and they cover the skill contract, the rule set, the documented paths, the declared domains, the named skills, the canonical command and the declared sources (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`, `tests/test_canonical_command.py`, `tests/test_declared_sources.py`). What is missing is execution: the CI workflow exists, but the repository has no remote, so nothing runs the suite automatically (`P2.1`). Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - `installer/install.sh` only checks dependencies; it installs and wires nothing.
-- No git remote and no published package: downstream consumption is not possible yet.
+- No git remote and no published package: downstream consumption is not possible yet. The target is decided (public, Apache 2.0), but the public remote and first push are still pending (`P2.1`).
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.
 - The rule set is pinned, so local drift is detectable, but the upstream itself is not watched: a change upstream is only picked up when the owner re-imports it, and the diff of that re-import is the record.
 - `.atl/` is untracked and is not listed in `.gitignore`, so it shows up in `git status`.
