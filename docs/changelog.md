@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-26 - The guard that reads meaning, and the way it was built wrong first
+- `tests/test_semantic_contradiction.py`: new guard. It splits every in-scope document into sections, classifies each as affirmative or negative, extracts the enumerable items each section claims, and fails when an affirmative and a negative section share at least three compound items. `docs/changelog.md` is out of scope because history repeating itself is its purpose, and `tests/` because a measurement names the value it measures
+- `docs/roadmap.md`: `P4.7` marked Done
+- **It was built wrong first, and the way is recorded because it is the useful part.** The first version split sections on Markdown headings only, and passed both its green check and its own non-vacuosity fixture. The non-vacuosity fixture was a *reconstruction* of the defect, so it passed. The real `README.md` defect puts "Works today:" and "Does not work today:" as plain colon lines inside one `## Current state` heading, so the guard saw a single neutral section and detected nothing. The defect was re-introduced into the real file to prove it: the guard failed, naming the five shared items. A non-vacuosity fixture proves the code runs; only the real defect proves the guard measures the thing it names
+- `README.md` is unchanged from the correction in `914a02c`; it was temporarily mutated to run the real-defect proof and restored with `git checkout`
+- The suite is 33 tests, all green. The guard reads only tracked files and one temporary file, so it measures the same tree on a fresh checkout
+- Declared limit, in the module docstring: the guard measures the signature of this defect class — one fact affirmed and denied — not contradiction in general. No mechanical check decides truth on its own
+
 ## 2026-11-26 - A README that contradicted itself, and the guard class that cannot see it
 - `README.md`: corrected a real contradiction. The same seven guards were listed under "Works today" (line 49) and again under "Does not work today" (line 52), so the suite was documented as both working and not working in the same section. The line now states what is true: the guards cover what exists on disk and they pass, they do not cover the planned domains and agents, and they are all syntactic
 - `docs/roadmap.md`: new step `P4.7`, "Guard: semantic contradiction in documentation". The seven guards check paths, frontmatter, domains, names, commands and hashes; none of them reads meaning, so a sentence contradicting the sentence above it passes the whole suite. The acceptance criterion is the corrected README plus a guard that is not vacuous and stays green on a fresh checkout
