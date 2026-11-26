@@ -49,7 +49,7 @@ Works today:
 - Seven guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources (`tests/`).
 
 Does not work today:
-- **Guard coverage**: the suite has seven guards (the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources). Every skill declares the external sources it cites. The suite runs on every push and pull request; the first public run was green, and `main` requires the `Guard suite` check to merge. Coverage of the planned domains and agents remains future work because those artifacts do not exist yet.
+- **Guard coverage**: the seven guards named above cover what exists on disk, and they pass. They do not cover the planned domains and agents, because those artifacts do not exist yet. They are also all syntactic — paths, frontmatter, domains, names, commands, hashes — so none of them can see a document that contradicts itself in prose. That is the gap `P4.7` registers, and this file carried a live instance of it until this change: this section used to repeat the working-guard list as a not-working one.
 - **Distribution**: the repository is public, but there is no npm package (`package.json` does not exist) and harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 

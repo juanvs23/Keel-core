@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-26 - A README that contradicted itself, and the guard class that cannot see it
+- `README.md`: corrected a real contradiction. The same seven guards were listed under "Works today" (line 49) and again under "Does not work today" (line 52), so the suite was documented as both working and not working in the same section. The line now states what is true: the guards cover what exists on disk and they pass, they do not cover the planned domains and agents, and they are all syntactic
+- `docs/roadmap.md`: new step `P4.7`, "Guard: semantic contradiction in documentation". The seven guards check paths, frontmatter, domains, names, commands and hashes; none of them reads meaning, so a sentence contradicting the sentence above it passes the whole suite. The acceptance criterion is the corrected README plus a guard that is not vacuous and stays green on a fresh checkout
+- `docs/roadmap.md`: `P3.1` now names one further unit of the planned `best-practices-development` domain — `semantic-doc-review`, the practice of checking prose for self-contradiction — marked Planned in the row and absent from disk until it lands, so the named-skills guard keeps passing
+- The proposal came from a read-only review of this repository; the review also checked the always-on rule copy installed at `~/.config/opencode/AGENTS.md` against the declared `development-rules.sha256`. The hashes differ, the rule text does not: 16 of 16 rules are byte-identical in their lines. No drift, only envelope formatting. Recorded here because the difference is a false positive waiting to happen if the check is ever extended to the install
+- Nothing was pushed. The branch `feat/docs-truth-pass` is the published one, so these changes stay local until the operator decides
+
 ## 2026-11-14 - The core is public, and the guards now run on every push
 - The public repository now exists at `https://github.com/juanvs23/Keel-core`. GitHub detects the license as Apache-2.0 from the repository's own `LICENSE`
 - Both branches were pushed: `main` is the default branch and still holds the old tree; the current work - Phase 0, all of Phase 1, `P1.11` and the publication decision - lives on `feat/docs-truth-pass` and has not been merged into `main`
