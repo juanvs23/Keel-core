@@ -16,7 +16,7 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 ## Architecture
 
 ### Levels
-1. **Global core** <3k tokens, always active — **implemented**. The always-on set is `AGENTS.md` + `CORE.md` + `CORE_RULES.md`, measured at 1140 words (~1.8k tokens), well under the ceiling.
+1. **Global core** <3k tokens, always active — **implemented**. The always-on set is `AGENTS.md` + `CORE.md` + `CORE_RULES.md`, measured at 1170 words with `wc -w` (~1.8k tokens), well under the ceiling.
 2. **Project core** <4k tokens, @import per repo — **planned**. No project-core file is shipped.
 3. **Agents** loaded by description — **planned**. `agents/` is empty.
 4. **Skills** on demand — **implemented**. `skills/ai-governance/SKILL.md` carries valid Agent Skills frontmatter, so a loader can discover it. No harness has it installed yet, because the installer does not install anything (Phase 2).
@@ -43,7 +43,7 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 ## Integration
 **Not consumable today.** The repository is public at `https://github.com/juanvs23/Keel-core`, but no npm package exists and no installer writes into a harness. Downstream consumption is planned (roadmap Phase 2).
 
-The upstream relationship that does exist: `dev-governance-kit` owns the 16-rule set, and Keel-core holds a **manual copy** of it — two byte-identical files in this repository plus a third upstream, with **no synchronization mechanism**, so drift would be silent. That is a recorded deviation, not a designed mechanism; resolution is roadmap step `P1.3`.
+The upstream relationship that does exist: `dev-governance-kit` owns the 16-rule set, and Keel-core holds **one pinned import** of it at `skills/ai-governance/development-rules.md`. Its sha256 is pinned in `skills/ai-governance/development-rules.sha256`, the only sanctioned re-import is `tools/sync-governance-rules.sh`, and `tests/test_rule_set_integrity.py` fails on local drift or a second copy (roadmap `P1.2`, `P1.3`, `P1.9`, all Done). What remains open: the upstream itself is not watched, so an upstream change arrives only when its owner re-imports it.
 
 ## License
 Apache 2.0

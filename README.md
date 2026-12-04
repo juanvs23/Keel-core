@@ -27,7 +27,7 @@ Level 2 per-project core <4k tokens.
 Level 3 agents by description only.
 Level 4 skills on demand.
 
-Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1140 words, roughly 1.8k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
+Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1170 words (`wc -w`), roughly 1.8k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
 
 ## Structure
 
@@ -46,10 +46,10 @@ Works today:
 - The `ai-governance` skill file: valid Agent Skills frontmatter, so a loader can discover it, plus the 16 upstream rules, templates and manifesto.
 - The Profile A feedback ledger (`live/FEEDBACK-LEDGER.md`).
 - `bash installer/install.sh` — a dependency **check** for `engram` and `codegraph`.
-- Seven guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command and the declared sources (`tests/`).
+- Eight guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command, the declared sources and the semantic contradiction check (`tests/`).
 
 Does not work today:
-- **Guard coverage**: the seven guards named above cover what exists on disk, and they pass. They do not cover the planned domains and agents, because those artifacts do not exist yet. They are also all syntactic — paths, frontmatter, domains, names, commands, hashes — so none of them can see a document that contradicts itself in prose. That is the gap `P4.7` registers, and this file carried a live instance of it until this change: this section used to repeat the working-guard list as a not-working one.
+- **Guard coverage**: the guards cover what exists on disk, and they pass. They do not cover the planned domains and agents, because those artifacts do not exist yet. Seven of them are syntactic. The eighth, added by `P4.7`, reads prose, but only for one signature: one fact listed as both working and not working. It cannot see a stale number or a step described as open after it closed. A count written by hand in a document (guards, words, templates) is not checked against the tree by any guard.
 - **Distribution**: the repository is public, but there is no npm package (`package.json` does not exist) and harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
 - **The three planned domains** and the agent definitions in `agents/`.
 
