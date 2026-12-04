@@ -1,6 +1,6 @@
 ---
 name: ai-governance
-description: Governance rules for AI-assisted development - the always-on development rules, YAGNI discipline, debt contracts, immutable test evidence, remote-operation authorization and the language domain contract. Use before any non-trivial code change, when a change alters documented behavior, when work is deferred or a shortcut is taken, when running E2E or integration tests, when touching secrets, CI/CD or protected branches, and when deciding whether a failed capability must be declared and cascaded.
+description: Governance rules for AI-assisted development - the sixteen development rules, YAGNI discipline, debt contracts, immutable test evidence, remote-operation authorization and the language domain contract. Use before any non-trivial code change, when a change alters documented behavior, when work is deferred or a shortcut is taken, when running E2E or integration tests, when touching secrets, CI/CD or protected branches, and when deciding whether a failed capability must be declared and cascaded.
 license: Apache-2.0
 metadata:
   status: implemented
@@ -17,7 +17,7 @@ This skill provides the governance rules and development practices that form the
 
 ## Core Assets
 
-- `development-rules.md` - 16 always-on development rules
+- `development-rules.md` - the 16 upstream development rules. Upstream loads them always-on; Keel-core condenses ten into `CORE_RULES.md` (always-on) and serves this full set on demand, a recorded deviation in `docs/context.md`
 - `MANIFESTO.md` - design rationale
 
 ## Sources

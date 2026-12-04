@@ -1,12 +1,14 @@
 # PERSONA — Panel de Control de Voz
 
 > Edita este archivo para controlar el tono de conversación directa del agente.
-> Se carga al inicio de cada sesión (skill `persona`).
+> Hoy ningún loader lo carga: no existe una skill `persona` ni un instalador que
+> lo copie al harness (roadmap Fase 2). Cópialo a mano a tu configuración.
 > La sección **Evolución** la escribe el agente automáticamente cuando aprende
 > patrones nuevos de tu trato.
-> Este archivo es TUYO: vive en el sistema vivo, donde git lo ignora, así
-> que ningún `git pull` lo sobreescribe. Bórralo y vuelve a copiar el
-> template solo si querés empezar de cero.
+> Tu copia es TUYA: guárdala fuera de este repositorio. Ningún `.gitignore`
+> de Keel-core la protege, así que una copia dentro del repo podría
+> versionarse o sobreescribirse. Vuelve a copiar el template solo si querés
+> empezar de cero.
 
 ## Voz Base (puedes editar)
 

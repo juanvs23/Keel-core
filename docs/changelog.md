@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-04 - Stale facts corrected, and the class of defect that let them through
+- A read-only review found ten statements that were no longer true. None was caught by the suite, because none is a path, a frontmatter field or a contradiction between two sections: they are numbers written by hand and steps described as open after they closed
+- CORE.md: the integration section said the rule set was a manual copy with no synchronization mechanism, pending `P1.3`. `P1.3` is Done; the section now names the pinned import, the sync script and the guard, and the one gap that remains (the upstream is not watched)
+- README.md, docs/context.md, docs/contracts.md: the suite has eight guards, not seven. `tests/test_semantic_contradiction.py` is now named wherever the guards are listed, and registered under the "verifiable" clause
+- README.md: the guard-coverage line no longer describes `P4.7` as an open gap; it states what the eighth guard does and does not see, and that no guard checks a hand-written count
+- README.md, CORE.md, docs/context.md: the always-on set is 1170 words by `wc -w` (was documented as 1140, already stale before this change)
+- docs/context.md, docs/roadmap.md: the governance domain ships 5 templates, not 6 (the sixth was the duplicate rule set removed by `P1.3`); the 2026-11-02 work is 12 commits, not 13, so 10 lack an entry, not 11
+- docs/context.md: the planned domains are described as absent on a fresh checkout instead of as empty directories; a Known Issue already resolved (the Profile A cross-reference in rule 6) removed; the always-on split recorded as a deviation from upstream
+- skills/ai-governance/SKILL.md: the rule set is no longer called always-on, since Keel-core serves it on demand. The imported `development-rules.md` and `MANIFESTO.md` still say always-on: the first is pinned by sha256 and both are upstream text, so the deviation is recorded rather than edited into them
+- persona/PERSONA.template.md: removed two false claims - that a `persona` skill loads it (none exists) and that git ignores the operator's copy (no ignore rule covers it)
+- docs/roadmap.md: the Status Overview now lists `P4.3` and `P4.7` among the completed steps
+- Open, recorded not fixed: hand-written counts have no guard, so this class of defect can recur
+
 ## 2026-11-26 - The guard that reads meaning, and the way it was built wrong first
 - `tests/test_semantic_contradiction.py`: new guard. It splits every in-scope document into sections, classifies each as affirmative or negative, extracts the enumerable items each section claims, and fails when an affirmative and a negative section share at least three compound items. `docs/changelog.md` is out of scope because history repeating itself is its purpose, and `tests/` because a measurement names the value it measures
 - `docs/roadmap.md`: `P4.7` marked Done
