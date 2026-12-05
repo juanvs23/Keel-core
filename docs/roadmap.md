@@ -19,9 +19,9 @@
 
 ## Status Overview
 
-**Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 5 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner), `P1.5` (frontmatter guard), `P1.2` (rule-set ownership), `P1.3` (single source of truth for the rules), `P1.9` (no duplicated rule sets), `P1.8` (documented paths), `P1.6` (declared domains), `P1.7` (named skills), `P1.10` (CI workflow) and `P1.11` (sources of record); the core credo landed as the single statement of intent, with the gate table (`P1.12`) and the contract registry (`P1.13`); Phase 4 steps `P4.3` (machine paths) and `P4.7` (semantic contradiction guard); Phase 2 steps `P2.2` (installer contract), `P2.3` (Claude Code) and `P2.4` (the other harnesses, plus Antigravity CLI).
+**Completed**: repository rename to Keel-core and Apache 2.0 license; documentation in English; the AI Governance domain imported from `dev-governance-kit` (16 rules, 5 templates, manifesto); persona system at `persona/PERSONA.template.md`; `CORE.md` and `CORE_RULES.md` created; `live/FEEDBACK-LEDGER.md` created for Profile A; installer scaffold `installer/install.sh`; Engram memory saved via CLI; the 2026-11-13 documentation honesty pass (Phase 0); Phase 1 steps `P1.1` (frontmatter), `P1.4` (test runner), `P1.5` (frontmatter guard), `P1.2` (rule-set ownership), `P1.3` (single source of truth for the rules), `P1.9` (no duplicated rule sets), `P1.8` (documented paths), `P1.6` (declared domains), `P1.7` (named skills), `P1.10` (CI workflow) and `P1.11` (sources of record); the core credo landed as the single statement of intent, with the gate table (`P1.12`) and the contract registry (`P1.13`); Phase 4 steps `P4.3` (machine paths) and `P4.7` (semantic contradiction guard); Phase 2 steps `P2.2` (installer contract), `P2.3` (Claude Code), `P2.4` (the other harnesses, plus Antigravity CLI) and `P2.7` (the always-on core and the skills).
 
-**Active**: Phase 2 - Distribution. The Phase 1 work on disk is complete, and publication is done: Keel-core is public at `https://github.com/juanvs23/Keel-core` under Apache 2.0, with `main` and **feat/docs-truth-pass** pushed and `main` protected. The remaining delivery decision is to merge **feat/docs-truth-pass** into `main` through a pull request. The installer is done (`P2.2`–`P2.4`); the next technical step is `P2.5`, the consumption mechanism.
+**Active**: Phase 2 - Distribution. The Phase 1 work on disk is complete, and publication is done: Keel-core is public at `https://github.com/juanvs23/Keel-core` under Apache 2.0, with `main` and **feat/docs-truth-pass** pushed and `main` protected. The remaining delivery decision is to merge **feat/docs-truth-pass** into `main` through a pull request. The installer is done (`P2.2`–`P2.4`, `P2.7`); the next technical step is `P2.5`, the consumption mechanism.
 
 **Blocked**: none.
 
@@ -96,7 +96,7 @@ Goal: the core can actually reach a harness.
 | P2.4 | Extend to the other harnesses | Extend the installer to OpenCode, Codex, Pi and Antigravity CLI. | The core claims multi-harness support. | Each harness target has a test or a documented manual verification. | `installer/install.sh`, `installer/README.md` | P2.3 | Done |
 | P2.5 | Choose the consumption mechanism | Decide and implement how downstream repos consume the core: git submodule, npm package or script. | Downstream consumption is impossible without one working mechanism. | One mechanism is implemented and documented end to end. | `installer/`, `docs/context.md` | P2.1 | Planned |
 | P2.6 | Declare the downstream contracts | Define what `xms-keel` and `coltman-keel` receive and at which cadence (stable releases versus recent features). | The ecosystem promise is undefined and both repos do not exist. | The contract is written in `docs/context.md`. | `docs/context.md` | P2.5 | Planned |
-| P2.7 | Install the always-on core and skills | Extend the installer to deliver `CORE.md`, `CORE_RULES.md` and the shipped skills into each harness. | The installer delivers the rules and two MCP servers; the always-on core and the skills still reach no harness. | Each harness loads the always-on core and the `ai-governance` skill after one run, checked by `tests/test_installer.py`. | `installer/install.sh`, `installer/README.md`, `tests/test_installer.py` | P2.4 | Planned |
+| P2.7 | Install the always-on set and the skills | Extend the installer to deliver the always-on set - `CORE_RULES.md`, the persona and the feedback ledger - and the shipped skills; the full development rules move to the `ai-governance` skill, on demand. | The core is the entry point to every module: what is always loaded must be small, and the rest must open by activity. | Each harness loads the always-on set and the `ai-governance` skill after one run, checked by `tests/test_installer.py`. | `installer/install.sh`, `installer/README.md`, `CORE_RULES.md`, `tests/test_installer.py` | P2.4 | Done |
 
 **Exit criteria**: a clean environment can install the core into a harness, and a downstream repository can consume it using one documented mechanism.
 
@@ -104,7 +104,7 @@ Goal: the core can actually reach a harness.
 
 ## Phase 3 - Domains and agents
 
-Goal: the three declared domains become real, cheapest value first.
+Goal: the four planned domains become real, cheapest value first.
 
 | ID | Title | What | Why | Acceptance | Files | Depends on | State |
 |---|---|---|---|---|---|---|---|
@@ -114,9 +114,10 @@ Goal: the three declared domains become real, cheapest value first.
 | P3.4 | `tools/` helpers | Decide which helpers the skills genuinely need. | An empty directory is honest; a speculative helper is not. | Each helper has a caller and a documented purpose; no speculative helper is added. | `tools/`, `docs/context.md` | P3.1 | Planned |
 | P3.5 | `security-pentesting` | Build the domain with playbooks that carry explicit authorization and evidence under `tests/`. | Security work without an authorization contract is a rule violation. | The authorization contract and the evidence location are written before the first playbook exists. | `skills/security-pentesting/`, `tests/` | P1.4 | Planned |
 | P3.6 | AI Governance sub-skills | Split the governance domain into the focused skills `policy-check`, `decision-ledger` and `remote-auth`. | The old roadmap named these three skills; they were declared but never built. | Each of the three exists as a skill file with valid frontmatter and a documented scope. | `skills/ai-governance/` | P1.1 | Planned |
+| P3.8 | `design` | Build the design domain: the rules a design task opens on demand. | The core routes by activity, and design is one of the activities it must route. | Same criteria as P3.1. | `skills/design/` | P3.1 | Planned |
 | P3.7 | Downstream impact review | Review every rule in the core now that the domains exist, and confirm the core still fits. | The core was condensed before the domains existed. | Written confirmation in `docs/changelog.md`. | `CORE_RULES.md`, `docs/changelog.md` | P3.1, P3.2, P3.5, P3.6 | Planned |
 
-**Exit criteria (not yet met)**: all four declared domains hold content with frontmatter, `agents/` holds the four named roles, and the core rules have been re-reviewed against them.
+**Exit criteria (not yet met)**: all five declared domains hold content with frontmatter, `agents/` holds the four named roles, and the core rules have been re-reviewed against them.
 
 ---
 

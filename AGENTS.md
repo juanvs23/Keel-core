@@ -25,6 +25,7 @@ Planned (no content — git cannot track an empty directory, so a fresh clone do
 - `skills/best-practices-development/` — planned
 - `skills/security-pentesting/` — planned
 - `skills/advanced-development-agents/` — planned
+- `skills/design/` — planned
 
 ## Conventions
 - Conventional commits
@@ -42,7 +43,7 @@ Agent definitions are **planned**, not implemented: `agents/` is currently empty
 Until the definitions land (roadmap `P3.3`), delegation uses the harness's built-in agents.
 
 ## Harness targets
-`bash installer/install.sh` writes the development rules, Context7 and Engram into each harness it detects; contract in `installer/README.md`.
+`bash installer/install.sh` writes the always-on set (core, persona, ledger), the skills, Context7 and Engram into each harness it detects; contract in `installer/README.md`.
 
 - Claude Code (CLI and desktop): `$CLAUDE_CONFIG_DIR`, default `~/.claude/`
 - Codex: `~/.codex/`

@@ -35,6 +35,15 @@ RULES = REPO_ROOT / "skills" / "ai-governance" / "development-rules.md"
 BEGIN = "<!-- governance-kit:development-rules:begin -->"
 END = "<!-- governance-kit:development-rules:end -->"
 REAL_KIT = os.environ.get("KEEL_TEST_KIT_DIR")
+CORE = REPO_ROOT / "CORE.md"
+CORE_RULES = REPO_ROOT / "CORE_RULES.md"
+SKILL = REPO_ROOT / "skills" / "ai-governance"
+
+
+def block(kit: str, source: Path) -> str:
+    """The managed block the kit writes for one kit."""
+    return (f"<!-- governance-kit:{kit}:begin -->\n{source.read_text().strip()}\n"
+            f"<!-- governance-kit:{kit}:end -->")
 
 STUB = textwrap.dedent(
     r'''
@@ -133,35 +142,38 @@ KIT_STUB = textwrap.dedent(
     with open(home / "calls.log", "a") as log:
         log.write("node " + " ".join(args) + "\n")
     config = json.loads(Path(next(a for a in args if a.startswith("--config="))[9:]).read_text())
-    source = Path(config["kits"]["development-rules"]["source"]).read_text().strip()
-    B = "<!-- governance-kit:development-rules:begin -->"
-    E = "<!-- governance-kit:development-rules:end -->"
 
-    def import_line(path):
-        p = str(Path(path).expanduser())
+    def marks(kid):
+        return f"<!-- governance-kit:{kid}:begin -->", f"<!-- governance-kit:{kid}:end -->"
+
+    def source(kid):
+        return Path(config["kits"][kid]["source"]).read_text().strip()
+
+    def import_line(kid):
+        p = str(Path(config["kits"][kid]["source"]).expanduser())
         return "@~" + p[len(str(home)):] if p.startswith(str(home) + "/") else "@" + p
 
-    def status(target):
+    def status(target, kid):
         path = Path(target["file"]).expanduser()
         if not path.parent.exists():
             return "harness-not-installed"
         text = path.read_text() if path.exists() else ""
         if target["strategy"] == "native-import":
-            line = import_line(config["kits"]["development-rules"]["source"])
-            return "wired" if line in [l.strip() for l in text.splitlines()] else "not-wired"
+            return "wired" if import_line(kid) in [l.strip() for l in text.splitlines()] else "not-wired"
+        B, E = marks(kid)
         i = text.find(B)
         if i < 0:
             return "not-wired"
-        inner = text[i + len(B):text.find(E, i)].strip()
-        return "wired" if inner == source else "drifted"
+        return "wired" if text[i + len(B):text.find(E, i)].strip() == source(kid) else "drifted"
 
-    def apply(target):
+    def apply(target, kid):
         path = Path(target["file"]).expanduser()
         text = path.read_text() if path.exists() else ""
         if target["strategy"] == "native-import":
-            new = import_line(config["kits"]["development-rules"]["source"])
+            new = import_line(kid)
         else:
-            new = B + "\n" + source + "\n" + E
+            B, E = marks(kid)
+            new = B + "\n" + source(kid) + "\n" + E
             i = text.find(B)
             if i >= 0:
                 j = text.find(E, i) + len(E)
@@ -170,15 +182,15 @@ KIT_STUB = textwrap.dedent(
         sep = "" if not text else ("" if text.endswith("\n\n") else "\n" if text.endswith("\n") else "\n\n")
         path.write_text(text + sep + new + "\n")
 
-    results = {tid: status(t) for tid, t in config["targets"].items()}
+    results = {(tid, kid): status(t, kid) for tid, t in config["targets"].items() for kid in t["kits"]}
     if "--status" in args:
-        for tid, s in results.items():
-            print(f"- {tid} / development-rules \u2014 {s}")
+        for (tid, kid), s in results.items():
+            print(f"- {tid} / {kid} \u2014 {s}")
     if "--apply" in args:
-        for tid, s in results.items():
+        for (tid, kid), s in results.items():
             if s in ("not-wired", "drifted"):
-                apply(config["targets"][tid])
-                print(f"applied: {tid} / development-rules")
+                apply(config["targets"][tid], kid)
+                print(f"applied: {tid} / {kid}")
     '''
 ).lstrip()
 
@@ -258,17 +270,36 @@ class InstallerTest(unittest.TestCase):
     def json(self, relative: str) -> dict:
         return json.loads(self.read(relative))
 
+    # --- paths of the always-on set --------------------------------------
+
+    def copies(self) -> Path:
+        return self.home / ".local/state/keel-core/copies"
+
+    def live(self, name: str, base: Path | None = None) -> Path:
+        base = base or self.home / ".config/keel-core"
+        return base / ("persona/PERSONA.md" if name == "persona" else "live/FEEDBACK-LEDGER.md")
+
+    BLOCK_TARGETS = (".codex/AGENTS.md", ".config/opencode/AGENTS.md",
+                     ".pi/agent/AGENTS.md", ".gemini/config/AGENTS.md")
+
     # --- the contract ------------------------------------------------------
 
-    def test_install_delivers_rules_and_both_servers_to_every_harness(self) -> None:
-        """Rules block plus Context7 and Engram, in all five targets."""
+    def test_install_delivers_the_always_on_set_and_both_servers(self) -> None:
+        """Core, persona and ledger always-on, plus Context7 and Engram, everywhere."""
         self.install()
-        self.assertIn(f"@{RULES}", self.read(".claude/CLAUDE.md").splitlines())
-        rules = RULES.read_text().strip()
-        for target in (".codex/AGENTS.md", ".config/opencode/AGENTS.md",
-                       ".pi/agent/AGENTS.md", ".gemini/config/AGENTS.md"):
+        claude = self.read(".claude/CLAUDE.md").splitlines()
+        self.assertIn(f"@{CORE_RULES}", claude)
+        for name in ("persona", "ledger"):
+            pointer = self.copies() / f"{name}-pointer.md"
+            self.assertIn("@~/" + str(pointer.relative_to(self.home)), claude)
+            self.assertIn(f"@{self.live(name)}", pointer.read_text().splitlines())
+        for target in self.BLOCK_TARGETS:
             with self.subTest(target=target):
-                self.assertIn(f"{BEGIN}\n{rules}\n{END}", self.read(target))
+                text = self.read(target)
+                self.assertIn(block("keel-core-rules", CORE_RULES), text)
+                self.assertIn(block("keel-persona-copy", self.copies() / "persona.md"), text)
+                self.assertIn(block("keel-ledger-copy", self.copies() / "ledger.md"), text)
+                self.assertIn(str(self.live("ledger")), text)
         for name in ("context7", "engram"):
             with self.subTest(server=name):
                 self.assertIn(name, self.json(".claude.json")["mcpServers"])
@@ -280,6 +311,95 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(agy["context7"], {"serverUrl": "https://mcp.context7.com/mcp"})
         self.assertEqual(agy["engram"]["args"], ["mcp", "--tools=agent"])
 
+    def test_only_the_core_is_always_on_the_rest_is_on_demand(self) -> None:
+        """Neither the full rules nor CORE.md are delivered always-on."""
+        self.install()
+        claude = self.read(".claude/CLAUDE.md").splitlines()
+        self.assertNotIn(f"@{RULES}", claude)
+        self.assertNotIn(f"@{CORE}", claude)
+        for target in self.BLOCK_TARGETS:
+            with self.subTest(target=target):
+                self.assertNotIn(BEGIN, self.read(target))
+                self.assertNotIn("governance-kit:keel-core:begin", self.read(target))
+        self.assertTrue((self.home / ".claude/skills/ai-governance/development-rules.md").is_file())
+
+    def test_the_live_files_are_created_from_the_templates(self) -> None:
+        """A missing persona or ledger starts as the repository template."""
+        self.install()
+        self.assertEqual(self.live("persona").read_text(), (REPO_ROOT / "persona/PERSONA.template.md").read_text())
+        self.assertEqual(self.live("ledger").read_text(), (REPO_ROOT / "live/FEEDBACK-LEDGER.md").read_text())
+
+    def test_a_live_file_is_never_overwritten(self) -> None:
+        """The operator's persona survives install and uninstall, and reaches the copies."""
+        persona = self.live("persona")
+        persona.parent.mkdir(parents=True)
+        persona.write_text("my voice\n")
+        self.install()
+        self.assertEqual(persona.read_text(), "my voice\n")
+        self.assertIn("my voice", self.read(".codex/AGENTS.md"))
+        self.install("--uninstall")
+        self.assertEqual(persona.read_text(), "my voice\n")
+
+    def test_keel_live_dir_is_honored(self) -> None:
+        """KEEL_LIVE_DIR points the always-on set at existing live files."""
+        shared = self.home / ".config/shared-agent-rules"
+        self.live("ledger", shared).parent.mkdir(parents=True)
+        self.live("ledger", shared).write_text("2026-01-01 | a real entry | why | scope\n")
+        self.install(KEEL_LIVE_DIR=str(shared))
+        self.assertIn("a real entry", self.read(".pi/agent/AGENTS.md"))
+        pointer = (self.copies() / "ledger-pointer.md").read_text()
+        self.assertIn(f"@{self.live('ledger', shared)}", pointer.splitlines())
+        self.assertFalse((self.home / ".config/keel-core").exists())
+
+    def test_a_change_to_a_live_file_reaches_the_copies_on_the_next_run(self) -> None:
+        """A harness without imports sees what the agent wrote, after one more run."""
+        self.install()
+        ledger = self.live("ledger")
+        ledger.write_text(ledger.read_text() + "2026-12-04 | a new rule | why | scope\n")
+        self.assertIn("updated", self.install().stdout)
+        self.assertIn("a new rule", self.read(".codex/AGENTS.md"))
+
+    def test_an_always_on_full_rules_block_is_reported_and_left_alone(self) -> None:
+        """The kit's earlier always-on rules block is not Keel-core's to remove."""
+        legacy = block("development-rules", RULES) + "\n"
+        (self.home / ".pi/agent").mkdir(parents=True)
+        (self.home / ".pi/agent/AGENTS.md").write_text(legacy)
+        output = self.install().stdout
+        self.assertIn("duplicate the on-demand ai-governance skill", output)
+        self.assertTrue(self.read(".pi/agent/AGENTS.md").startswith(legacy))
+        self.install("--uninstall")
+        self.assertEqual(self.read(".pi/agent/AGENTS.md"), legacy)
+
+    def test_install_copies_the_skills_into_each_skills_directory(self) -> None:
+        """One copy per skills directory; ~/.agents/skills serves three harnesses."""
+        self.install()
+        for directory in (".claude/skills", ".agents/skills", ".gemini/config/skills"):
+            with self.subTest(directory=directory):
+                copy = self.home / directory / "ai-governance"
+                for source in SKILL.rglob("*"):
+                    if source.is_file():
+                        relative = source.relative_to(SKILL)
+                        self.assertEqual((copy / relative).read_bytes(), source.read_bytes())
+                self.assertTrue((copy / ".keel-core").is_file())
+
+    def test_a_skill_directory_it_did_not_create_is_respected(self) -> None:
+        """A same-named skill without the ownership mark is never replaced."""
+        mine = self.home / ".agents/skills/ai-governance"
+        mine.mkdir(parents=True)
+        (mine / "SKILL.md").write_text("mine\n")
+        self.assertIn("respected", self.install().stdout)
+        self.assertEqual((mine / "SKILL.md").read_text(), "mine\n")
+        self.install("--uninstall")
+        self.assertEqual((mine / "SKILL.md").read_text(), "mine\n")
+
+    def test_an_outdated_skill_copy_is_refreshed(self) -> None:
+        """A copy it owns is brought back to the clone's content on the next run."""
+        self.install()
+        copy = self.home / ".claude/skills/ai-governance/SKILL.md"
+        copy.write_text("edited\n")
+        self.assertIn("updated", self.install().stdout)
+        self.assertEqual(copy.read_text(), (SKILL / "SKILL.md").read_text())
+
     def test_a_second_run_changes_nothing(self) -> None:
         """The installer is idempotent: same files, no new registrations."""
         self.install()
@@ -288,53 +408,46 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(len(self.mcp_adds()), adds)
 
-    def test_existing_configuration_is_respected(self) -> None:
-        """A server, an identical rules block or another import is left alone."""
-        (self.home / ".claude").mkdir()
-        (self.home / ".claude/CLAUDE.md").write_text("# mine\n@~/rules/development-rules.md\n")
+    def test_an_existing_server_is_respected(self) -> None:
+        """A server with the same name is left alone and never registered again."""
         (self.home / ".claude.json").write_text(json.dumps({"mcpServers": {"context7": {"mine": True}}}))
-        pi_rules = (
-            "<!-- governance-kit:development-rules:begin -->\n"
-            + RULES.read_text().strip()
-            + "\n<!-- governance-kit:development-rules:end -->\n"
-        )
-        (self.home / ".pi/agent").mkdir(parents=True)
-        (self.home / ".pi/agent/AGENTS.md").write_text(pi_rules)
-
-        output = self.install().stdout
-
-        self.assertEqual(self.read(".claude/CLAUDE.md"), "# mine\n@~/rules/development-rules.md\n")
+        self.install()
         self.assertEqual(self.json(".claude.json")["mcpServers"]["context7"], {"mine": True})
-        self.assertEqual(self.read(".pi/agent/AGENTS.md"), pi_rules)
         self.assertFalse([c for c in self.mcp_adds() if c.startswith("claude") and "context7" in c])
-        self.assertIn("respected", output)
 
-    def test_a_drifted_rules_block_is_updated_and_kept_on_uninstall(self) -> None:
+    def test_a_drifted_core_block_is_updated_and_kept_on_uninstall(self) -> None:
         """The kit owns its blocks: an old one is refreshed, never claimed."""
-        old = f"{BEGIN}\n1. **an old rule**\n{END}\n"
+        old = "<!-- governance-kit:keel-core-rules:begin -->\nold\n<!-- governance-kit:keel-core-rules:end -->\n"
         (self.home / ".pi/agent").mkdir(parents=True)
         (self.home / ".pi/agent/AGENTS.md").write_text(old)
         self.assertIn("updated", self.install().stdout)
-        self.assertEqual(self.read(".pi/agent/AGENTS.md"), f"{BEGIN}\n{RULES.read_text().strip()}\n{END}\n")
+        self.assertTrue(self.read(".pi/agent/AGENTS.md").startswith(block("keel-core-rules", CORE_RULES) + "\n"))
         self.install("--uninstall")
-        self.assertIn(BEGIN, self.read(".pi/agent/AGENTS.md"))
+        self.assertIn("governance-kit:keel-core-rules:begin", self.read(".pi/agent/AGENTS.md"))
 
-    def test_a_legacy_opencode_entry_does_not_count_as_installed(self) -> None:
-        """OpenCode 2 reads only mcp.servers, so a V1 entry gets a V2 sibling."""
+    def test_a_legacy_opencode_entry_is_respected(self) -> None:
+        """OpenCode 2 still connects a V1 entry, so it counts as present.
+
+        Adding a V2 sibling would register the same server twice. Observed on
+        opencode v2.4.4: servers that exist only in the V1 shape are listed as
+        connected by `opencode mcp list`.
+        """
         (self.home / ".config/opencode").mkdir(parents=True)
         legacy = {"mcp": {"context7": {"type": "remote", "url": "x", "enabled": True}}}
         (self.home / ".config/opencode/opencode.json").write_text(json.dumps(legacy))
         self.install()
         config = self.json(".config/opencode/opencode.json")
         self.assertEqual(config["mcp"]["context7"], legacy["mcp"]["context7"])
-        self.assertIn("context7", config["mcp"]["servers"])
+        self.assertNotIn("context7", config["mcp"].get("servers", {}))
+        self.assertIn("engram", config["mcp"]["servers"])
 
     def test_claude_config_dir_is_honored(self) -> None:
-        """CLAUDE_CONFIG_DIR moves both the rules file and the MCP config."""
+        """CLAUDE_CONFIG_DIR moves the rules file, the MCP config and the skills."""
         profile = self.home / ".claude-b"
         self.install(CLAUDE_CONFIG_DIR=str(profile))
-        self.assertIn(f"@{RULES}", (profile / "CLAUDE.md").read_text().splitlines())
+        self.assertIn(f"@{CORE_RULES}", (profile / "CLAUDE.md").read_text().splitlines())
         self.assertIn("engram", json.loads((profile / ".claude.json").read_text())["mcpServers"])
+        self.assertTrue((profile / "skills/ai-governance/SKILL.md").is_file())
         self.assertFalse((self.home / ".claude/CLAUDE.md").exists())
         self.assertFalse((self.home / ".claude.json").exists())
 
@@ -364,11 +477,13 @@ class InstallerTest(unittest.TestCase):
         self.install("--uninstall")
         self.assertEqual(self.read(".codex/AGENTS.md"), "original\n")
         self.assertEqual(self.read(".claude/CLAUDE.md"), "")
-        claude_servers = self.json(".claude.json")["mcpServers"]
-        self.assertEqual(claude_servers, {"context7": {"mine": True}})
+        self.assertEqual(self.json(".claude.json")["mcpServers"], {"context7": {"mine": True}})
         self.assertEqual(self.json(".gemini/config/mcp_config.json")["mcpServers"], {})
         self.assertEqual(self.json(".config/opencode/opencode.json")["mcp"]["servers"], {})
         self.assertNotIn("[mcp_servers.engram]", self.read(".codex/config.toml"))
+        for directory in (".claude/skills", ".agents/skills", ".gemini/config/skills"):
+            self.assertFalse((self.home / directory / "ai-governance").exists())
+        self.assertTrue(self.live("ledger").is_file())
 
     def test_only_limits_the_harnesses(self) -> None:
         """--only installs into the named harnesses and no other."""
@@ -394,16 +509,19 @@ class InstallerTest(unittest.TestCase):
         (self.home / ".codex").mkdir()
         (self.home / ".codex/AGENTS.md").write_text("original\n")
         self.install(**env)
-        self.assertIn(f"{BEGIN}\n{RULES.read_text().strip()}\n{END}", self.read(".codex/AGENTS.md"))
-        self.assertIn(f"{BEGIN}\n", self.read(".gemini/config/AGENTS.md"))
-        self.assertIn(f"@{RULES}", self.read(".claude/CLAUDE.md").splitlines())
+        codex = self.read(".codex/AGENTS.md")
+        self.assertIn(block("keel-core-rules", CORE_RULES), codex)
+        self.assertIn(block("keel-ledger-copy", self.copies() / "ledger.md"), codex)
+        self.assertIn(block("keel-persona-copy", self.copies() / "persona.md"), self.read(".gemini/config/AGENTS.md"))
+        claude = self.read(".claude/CLAUDE.md").splitlines()
+        self.assertIn(f"@{CORE_RULES}", claude)
+        self.assertIn("@" + str(self.copies() / "ledger-pointer.md").replace(str(self.home), "~", 1), claude)
         before = self.snapshot()
         self.install(**env)
         self.assertEqual(self.snapshot(), before)
         self.install("--uninstall", **env)
         self.assertEqual(self.read(".codex/AGENTS.md"), "original\n")
         self.assertEqual(self.read(".claude/CLAUDE.md"), "")
-
 
 if __name__ == "__main__":
     unittest.main()
