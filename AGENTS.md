@@ -1,7 +1,7 @@
 # AGENTS.md - Keel-core
 
 ## Stack
-- Harness: Claude Code, OpenCode, Codex, Pi
+- Harness: Claude Code (CLI and desktop), OpenCode, Codex, Pi, Antigravity CLI
 - Memory: Engram
 - Docs: Context7, CodeGraph
 - Artifact language: English
@@ -42,9 +42,10 @@ Agent definitions are **planned**, not implemented: `agents/` is currently empty
 Until the definitions land (roadmap `P3.3`), delegation uses the harness's built-in agents.
 
 ## Harness targets
-Target paths for the **planned installer** (roadmap Phase 2). Nothing is installed there today.
+`bash installer/install.sh` writes the development rules, Context7 and Engram into each harness it detects; contract in `installer/README.md`.
 
-- Claude Code: `~/.claude/skills/`, `~/.claude/agents/`
-- OpenCode: `~/.config/opencode/opencode.json` agents
-- Codex: `~/.codex/skills/`
-- Pi: `~/.pi/agent/agents/`
+- Claude Code (CLI and desktop): `$CLAUDE_CONFIG_DIR`, default `~/.claude/`
+- Codex: `~/.codex/`
+- OpenCode: `~/.config/opencode/`
+- Pi: `~/.pi/agent/`
+- Antigravity CLI: `~/.gemini/config/`
