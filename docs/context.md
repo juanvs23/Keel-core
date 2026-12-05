@@ -11,12 +11,13 @@ The credo of the project - the direction every rule serves - is the "The point" 
 - coltman-keel: **planned** downstream (recent-features track). Does not exist yet; license undecided.
 
 ## Domain Structure
-Only the first domain has content; the other three are planned and hold no files, so a fresh checkout does not have their directories.
+Only the first domain has content; the other four are planned and hold no files, so a fresh checkout does not have their directories.
 
 - **AI Governance** (`skills/ai-governance/`) — **implemented**: cross-project decisions, feedback ledger, remote authorization, compliance
 - **Best Practices and Development** — **planned**: condensed dev-governance rules, minimal ODD, work unit commits
 - **Security and Pentesting** — **planned**: playbooks by type with explicit authorization and evidence in tests/
 - **Advanced Agents** — **planned**: model tiering, bounded loops, risk reviewers
+- **Design** — **planned**: design rules, opened on demand
 
 ## Implementation status
 
@@ -26,11 +27,11 @@ Only the first domain has content; the other three are planned and hold no files
 | The core credo | Implemented | Five clauses in `CORE_RULES.md`: objective, entry criteria, boundary, default, remedy |
 | Gate table | Implemented | `CORE_RULES.md` routes every on-demand unit to the condition that opens it |
 | Contract registry | Implemented | `docs/contracts.md` maps each clause to its rules, its verification and its registered gaps |
-| Level 1 always-on set | Implemented | `AGENTS.md` + `CORE.md` + `CORE_RULES.md` = 1197 words (`wc -w`), roughly 1.9k tokens; `/cost` measurement pending (`P4.5`) |
+| Level 1 always-on set | Implemented | `CORE_RULES.md` + persona + feedback ledger, installed by `installer/install.sh`: 1343 words with the templates (`wc -w`), roughly 2.1k tokens; 2987 words with the development machine's live files; `/cost` measurement pending (`P4.5`) |
 | `skills/ai-governance/` content | Implemented | `skills/ai-governance/SKILL.md`, `skills/ai-governance/development-rules.md` (16 rules), `skills/ai-governance/MANIFESTO.md`, 5 templates under `skills/ai-governance/templates/` |
-| `live/FEEDBACK-LEDGER.md` | Implemented | Present; Profile A mirror required by upstream rule 12 |
+| `live/FEEDBACK-LEDGER.md` | Implemented | The ledger template; the installer creates the live ledger from it, outside the clone |
 | `persona/PERSONA.template.md` | Partial | Present, but written in Spanish (see Known Issues) |
-| `installer/install.sh` | Implemented | Installs the development rules (through the pinned `dev-governance-kit` installer), Context7 and Engram into five harnesses; contract in `installer/README.md`, guarded by `tests/test_installer.py`. The always-on core files and skills are not installed (`P2.7`) |
+| `installer/install.sh` | Implemented | Installs the always-on set (`CORE_RULES.md`, persona, feedback ledger, through the pinned `dev-governance-kit` installer), the skills, Context7 and Engram into five harnesses; contract in `installer/README.md`, guarded by `tests/test_installer.py` |
 | `skills/ai-governance/SKILL.md` as a loadable skill | Implemented | Frontmatter follows the Agent Skills open standard (`name`, `description`, `license`, `metadata`); guarded by `tests/test_skill_frontmatter.py` |
 | `agents/` | Empty | Directory exists, no agent definitions |
 | `tools/` | Implemented | `tools/sync-governance-rules.sh`, the only sanctioned way to re-import the rule set |
@@ -38,13 +39,17 @@ Only the first domain has content; the other three are planned and hold no files
 | `skills/best-practices-development/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
 | `skills/security-pentesting/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
 | `skills/advanced-development-agents/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
-| Test suite / guards | Partial | `tests/` with nine guards (skill frontmatter, rule-set integrity, documented paths, declared domains, named skills, canonical command, declared sources, semantic contradiction, installer), 45 tests (one skipped unless a real kit clone is given); no lint config |
+| `skills/design/` | Planned | Declared in `AGENTS.md`; no content — a fresh checkout does not have the directory |
+| Test suite / guards | Partial | `tests/` with nine guards (skill frontmatter, rule-set integrity, documented paths, declared domains, named skills, canonical command, declared sources, semantic contradiction, installer), 49 tests (one skipped unless a real kit clone is given); no lint config |
 | CI workflow | Implemented | `.github/workflows/guards.yml` runs the suite on every push and pull request; the first public run on **feat/docs-truth-pass** was green, and `main` requires the `Guard suite` check to merge |
 | Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; the canonical command is `bash tools/run-guards.sh` and the only dependency set is declared and locked |
 | Distribution (remote, npm package, harness install) | Partial | Public remote at `https://github.com/juanvs23/Keel-core`, with `main` and **feat/docs-truth-pass** pushed and `main` protected; the installer reaches five harnesses; `package.json` does not exist and downstream consumption has no mechanism yet (`P2.5`) |
 
 ## Vocabulary
-- Global core: always active
+- Global core: always active - `CORE_RULES.md`, the persona and the feedback ledger
+- Persona: identity and adaptation to the operator
+- Feedback ledger: the operator's feedback, one line per correction or confirmation
+- Engram: the memory, reached as an MCP server
 - Project core: @import per repo
 - On-demand skill: loaded on invocation
 - Risk: risk line in feature doc
@@ -58,8 +63,9 @@ Only the first domain has content; the other three are planned and hold no files
 
 ## Known Issues
 Repository deviations:
-- Guard coverage: the suite has eight guards and they cover the skill contract, the rule set, the documented paths, the declared domains, the named skills, the canonical command, the declared sources, one signature of self-contradiction in prose and the installer contract (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`, `tests/test_canonical_command.py`, `tests/test_declared_sources.py`, `tests/test_semantic_contradiction.py`, `tests/test_installer.py`). No guard checks a hand-written count (guards, words, templates, commits) against the tree, so those numbers can go stale silently. Execution now exists: the workflow runs on every push and pull request, the first public run was green, and `main` requires the `Guard suite` check before merge. Coverage of the planned domains and agents remains future work because those artifacts do not exist yet. Every gap against the credo is registered in `docs/contracts.md` with its slot.
+- Guard coverage: the suite has nine guards and they cover the skill contract, the rule set, the documented paths, the declared domains, the named skills, the canonical command, the declared sources, one signature of self-contradiction in prose and the installer contract (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`, `tests/test_canonical_command.py`, `tests/test_declared_sources.py`, `tests/test_semantic_contradiction.py`, `tests/test_installer.py`). No guard checks a hand-written count (guards, words, templates, commits) against the tree, so those numbers can go stale silently. Execution now exists: the workflow runs on every push and pull request, the first public run was green, and `main` requires the `Guard suite` check before merge. Coverage of the planned domains and agents remains future work because those artifacts do not exist yet. Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - The rules step depends on a `dev-governance-kit` commit that is not yet published on its remote (branch `feat/multi-harness-delivery`); until it is, that step fails unless `KEEL_KIT_DIR` points at a local clone. Context7 and Engram are unaffected.
+- The persona and the ledger grow with use, and the Level 1 ceiling counts them: with the development machine's live files the always-on set is 2987 words, above 3k tokens. Not yet decided how the ledger stays within the budget.
 - **No published package:** downstream consumption is not possible yet (`P2.5`). `installer/install.sh` installs into the operator's own harnesses, but `package.json` does not exist and no downstream mechanism is chosen.
 - `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.
 - The rule set is pinned, so local drift is detectable, but the upstream itself is not watched: a change upstream is only picked up when the owner re-imports it, and the diff of that re-import is the record.
@@ -71,7 +77,7 @@ Environment issues:
 - Pi depends on gentle-engram; migration pending direct Engram integration via MCP
 - OpenCode default agent is gentle-orchestrator
 - Skill-registry refresh per prompt generates latency
-- OpenCode 2 reads MCP servers only from the `servers` object inside `mcp`; the Context7 and Engram entries gentle-ai wrote in the legacy V1 shape are ignored. The installer adds V2 entries beside them
+- OpenCode 2 writes MCP servers into the `servers` object inside `mcp`, and still connects entries in the legacy V1 shape (observed on v2.4.4: servers present only as V1 entries are listed as connected). The installer counts a V1 entry as present and adds nothing beside it
 - The governance-kit rules blocks in the Codex and Pi rules files carry 15 rules; the pinned set has 16. The kit reports them as drifted, and an installer run refreshes them to the pinned set
 
 ## Tools

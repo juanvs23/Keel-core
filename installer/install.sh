@@ -2,8 +2,11 @@
 # Keel-core installer.
 #
 # Installs, for every harness it detects:
-#   - the development rules, delivered by the dev-governance-kit installer (the
-#     owner of the rules and of their managed blocks), fed with Keel-core's pinned copy
+#   - the always-on set: CORE_RULES.md (the core, the entry point to every other
+#     module), the operator's persona and the feedback ledger, delivered by the
+#     dev-governance-kit installer (the owner of the managed blocks)
+#   - the shipped skills, copied into each harness's user skills directory; the
+#     full development rules reach a harness through the ai-governance skill, on demand
 #   - the Context7 MCP server (remote)
 #   - the Engram MCP server (local), installing the engram binary if it is missing
 #
@@ -16,7 +19,6 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RULES_FILE="$REPO_ROOT/skills/ai-governance/development-rules.md"
 CONTEXT7_URL="https://mcp.context7.com/mcp"
 ENGRAM_REPO="Gentleman-Programming/engram"
 ALL_HARNESSES="claude codex opencode pi antigravity"
@@ -26,6 +28,23 @@ ALL_HARNESSES="claude codex opencode pi antigravity"
 KIT_REPO_URL="https://github.com/jcarlos-coder/xms-gobernanza-ai.git"
 KIT_COMMIT="58deb64bdce799ef008a4a375376eb81315e2b81"
 KIT_DIR="${KEEL_KIT_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/keel-core/dev-governance-kit}"
+
+# The always-on set. The persona and the ledger are live files: the agent writes
+# to them, so there is one of each, outside this clone, never overwritten.
+CORE_FILE="$REPO_ROOT/CORE_RULES.md"
+LIVE_DIR="${KEEL_LIVE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/keel-core}"
+PERSONA_LIVE="$LIVE_DIR/persona/PERSONA.md"
+LEDGER_LIVE="$LIVE_DIR/live/FEEDBACK-LEDGER.md"
+PERSONA_TEMPLATE="$REPO_ROOT/persona/PERSONA.template.md"
+LEDGER_TEMPLATE="$REPO_ROOT/live/FEEDBACK-LEDGER.md"
+COPY_DIR=""
+
+# Kit ids name the managed blocks (governance-kit:<id>:begin), so they never
+# change once installed. Claude Code imports a pointer that imports the live file; a harness without
+# imports receives a copy that says where the live file is.
+IMPORT_KITS="keel-core-rules keel-persona keel-ledger"
+COPY_KITS="keel-core-rules keel-persona-copy keel-ledger-copy"
+SKILL_MARK=".keel-core"
 
 DRY_RUN=0
 MODE=install
@@ -52,6 +71,8 @@ Environment:
   CONTEXT7_API_KEY     Optional. Sent to Context7 for higher rate limits
   KEEL_KIT_DIR         Optional. Use this dev-governance-kit clone as it is,
                        instead of the pinned clone Keel-core manages
+  KEEL_LIVE_DIR        Optional. Where the live persona/PERSONA.md and
+                       live/FEEDBACK-LEDGER.md are (default ~/.config/keel-core)
   CLAUDE_CONFIG_DIR    Honored (Claude Code CLI and desktop)
   CODEX_HOME           Honored (Codex)
   PI_CODING_AGENT_DIR  Honored (Pi)
@@ -71,11 +92,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 command -v python3 >/dev/null 2>&1 || { echo "error: python3 is required" >&2; exit 1; }
-[[ -f "$RULES_FILE" ]] || { echo "error: rules file not found: $RULES_FILE" >&2; exit 1; }
+for f in "$REPO_ROOT/CORE_RULES.md" "$REPO_ROOT/persona/PERSONA.template.md" "$REPO_ROOT/live/FEEDBACK-LEDGER.md"; do
+  [[ -f "$f" ]] || { echo "error: not found: $f" >&2; exit 1; }
+done
 
 # --- output -----------------------------------------------------------------
 
-report() { printf '  %-12s %-8s %-10s %s\n' "$1" "$2" "$3" "${4:-}"; }
+report() { printf '  %-12s %-14s %-10s %s\n' "$1" "$2" "$3" "${4:-}"; }
 fail() { report "$1" "$2" "failed" "$3"; FAILURES=$((FAILURES + 1)); }
 
 # Run a command, or only describe it in a dry run.
@@ -172,9 +195,6 @@ selected() {
 PY_HELPER='
 import json, os, re, sys
 
-FB = "<!-- governance-kit:development-rules:begin -->"
-FE = "<!-- governance-kit:development-rules:end -->"
-
 def read(path):
     return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
 
@@ -200,35 +220,63 @@ def save_json(path, data):
         json.dump(data, f, indent=2)
         f.write("\n")
 
-def is_import_of(line, rules):
+def marks(kit):
+    return ("<!-- governance-kit:%s:begin -->" % kit, "<!-- governance-kit:%s:end -->" % kit)
+
+def imports(line, source):
     line = line.strip()
-    if not (line.startswith("@") and line.endswith("development-rules.md")):
-        return None
-    target = os.path.realpath(os.path.expanduser(line[1:]))
-    return target == os.path.realpath(rules)
+    if not line.startswith("@"):
+        return False
+    return os.path.realpath(os.path.expanduser(line[1:])) == os.path.realpath(source)
 
 op, args = sys.argv[1], sys.argv[2:]
 
-if op == "foreign-import":
-    # yes when the file imports a development-rules.md other than the pinned one
-    target, rules = args
-    found = [is_import_of(l, rules) for l in read(target).splitlines()]
-    print("yes" if False in found else "no")
-
-elif op == "rules-remove":
-    # remove the managed block, or the import line of the pinned rules
-    target, rules = args
+if op == "legacy-rules":
+    # yes when the file loads the full development rules always-on
+    target, = args
     text = read(target)
-    s = span(text, FB, FE)
+    print("yes" if "governance-kit:development-rules:begin" in text or any(
+        l.strip().startswith("@") and l.strip().endswith("development-rules.md")
+        for l in text.splitlines()) else "no")
+
+elif op == "copy-write":
+    # what a harness loads for a live file: a pointer that imports it (Claude
+    # Code), or a copy that names it (a harness without imports)
+    out, live, content_from, mode = args
+    if mode == "pointer":
+        text = "> Live file: %s, loaded below. Write every change to it.\n\n@%s\n" % (live, live)
+    else:
+        text = ("> Always-on copy of the live file %s, refreshed by the Keel-core installer.\n"
+                "> Read it here; write every change to the live file, never to this block.\n\n%s\n"
+                % (live, read(content_from).strip()))
+    if read(out) != text:
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        open(out, "w", encoding="utf-8").write(text)
+
+elif op == "kit-remove":
+    # remove one kit: its managed block, or the import line of its source
+    target, kit, source = args
+    text = read(target)
+    s = span(text, *marks(kit))
     if s:
         before, after = text[:s[0]], text[s[1]:]
     else:
         lines = text.splitlines(keepends=True)
-        keep = [l for l in lines if not is_import_of(l, rules)]
-        if len(keep) == len(lines):
+        found = [i for i, l in enumerate(lines) if imports(l, source)]
+        if not found:
             print("absent")
             sys.exit()
-        before, after = "".join(keep), ""
+        i = found[0]
+        # the kit separates an appended line with one blank line: take it too
+        drop = {i}
+        if i > 0 and not lines[i - 1].strip():
+            drop.add(i - 1)
+        elif i + 1 < len(lines) and not lines[i + 1].strip():
+            drop.add(i + 1)
+        before = "".join(l for k, l in enumerate(lines) if k not in drop)
+        after = ""
+        if not before.strip():
+            before = ""
     if after.startswith("\n"):
         after = after[1:]
     while before.endswith("\n\n"):
@@ -237,18 +285,36 @@ elif op == "rules-remove":
     print("removed")
 
 elif op == "delivery-config":
-    # the kit reads YAML, and JSON is YAML: one target per harness
-    out, rules, never_touch, *pairs = args
-    targets = {}
-    for pair in pairs:
-        harness, path = pair.split("=", 1)
+    # the kit reads YAML, and JSON is YAML. Args: kit=<id>=<source> and <harness>|<file>|<id,id>
+    out, never_touch, *items = args
+    kits, targets = {}, {}
+    for item in items:
+        if item.startswith("kit="):
+            kit, source = item[4:].split("=", 1)
+            kits[kit] = {"source": source}
+            continue
+        harness, path, ids = item.split("|")
         target = {"strategy": "native-import" if harness == "claude" else "generated-block",
-                  "file": path, "kits": ["development-rules"]}
+                  "file": path, "kits": ids.split(",")}
         if harness == "codex":
             target["never_touch"] = never_touch
         targets[harness] = target
-    config = {"kits": {"development-rules": {"source": rules}}, "targets": targets}
-    open(out, "w", encoding="utf-8").write(json.dumps(config, indent=2) + "\n")
+    open(out, "w", encoding="utf-8").write(json.dumps({"kits": kits, "targets": targets}, indent=2) + "\n")
+
+elif op == "tree-hash":
+    # content hash of a skill directory, ignoring the ownership mark
+    import hashlib
+    root, mark = args
+    h = hashlib.sha256()
+    for base, dirs, files in sorted(os.walk(root)):
+        dirs.sort()
+        for name in sorted(files):
+            if name == mark:
+                continue
+            path = os.path.join(base, name)
+            h.update(os.path.relpath(path, root).encode() + b"\0")
+            h.update(open(path, "rb").read() + b"\0")
+    print(h.hexdigest())
 
 elif op == "json-has":
     path, name = args
@@ -364,7 +430,7 @@ ensure_engram() {
   case ":$PATH:" in *":$target_dir:"*) ;; *) report engram binary note "$target_dir is not on PATH; add it to your shell profile" ;; esac
 }
 
-# --- rules: delivered by the dev-governance-kit installer --------------------
+# --- rules and core: delivered by the dev-governance-kit installer ----------
 
 kit_ready() {
   # Make the pinned kit available. Returns non-zero when it cannot run now.
@@ -408,88 +474,218 @@ kit_ready() {
 
 kit() { node "$KIT_DIR/installer/bin.js" "$@"; }
 
-deliver_rules() {
-  local pairs=() h target
+kit_label() {
+  case "$1" in
+    keel-core-rules) echo core ;; keel-persona|keel-persona-copy) echo persona ;;
+    keel-ledger|keel-ledger-copy) echo ledger ;; *) echo "$1" ;;
+  esac
+}
+
+kit_source() {
+  case "$1" in
+    keel-core-rules) echo "$CORE_FILE" ;;
+    keel-persona) echo "$COPY_DIR/persona-pointer.md" ;;
+    keel-ledger) echo "$COPY_DIR/ledger-pointer.md" ;;
+    keel-persona-copy) echo "$COPY_DIR/persona.md" ;;
+    keel-ledger-copy) echo "$COPY_DIR/ledger.md" ;;
+  esac
+}
+
+harness_kits() { [[ "$1" == claude ]] && echo "$IMPORT_KITS" || echo "$COPY_KITS"; }
+
+# Create the live persona and ledger from the templates when they do not exist.
+# They hold the operator's data once used: never overwritten, never removed.
+ensure_live() {
+  local live template label
+  for label in persona ledger; do
+    if [[ $label == persona ]]; then live="$PERSONA_LIVE"; template="$PERSONA_TEMPLATE"
+    else live="$LEDGER_LIVE"; template="$LEDGER_TEMPLATE"; fi
+    if [[ -f "$live" ]]; then
+      report live "$label" present "$live"
+    elif [[ $DRY_RUN -eq 1 ]]; then
+      report live "$label" would-add "$live, from $template"
+    else
+      mkdir -p "$(dirname "$live")"
+      cp "$template" "$live"
+      report live "$label" added "$live, from $template"
+    fi
+  done
+}
+
+# The copies a harness without imports receives. In a dry run they are built in
+# a temporary directory, from the template when the live file is still missing.
+build_copies() {
+  local live
+  for live in persona ledger; do
+    local file="$PERSONA_LIVE" template="$PERSONA_TEMPLATE"
+    [[ $live == ledger ]] && { file="$LEDGER_LIVE"; template="$LEDGER_TEMPLATE"; }
+    local from="$file"
+    [[ -f "$file" ]] || from="$template"
+    py copy-write "$COPY_DIR/$live.md" "$file" "$from" copy
+    py copy-write "$COPY_DIR/$live-pointer.md" "$file" "$from" pointer
+  done
+}
+
+deliver_kits() {
+  local items=() h target kit ids
+  for kit in $IMPORT_KITS $COPY_KITS; do
+    [[ " ${items[*]} " == *" kit=$kit="* ]] || items+=("kit=$kit=$(kit_source "$kit")")
+  done
+  local pairs=()
   for h in "$@"; do
     target="$(rules_target "$h")"
-    if [[ "$h" == claude && "$(py foreign-import "$target" "$RULES_FILE")" == yes ]]; then
-      report "$h" rules respected "$target already imports another development-rules.md"
-      continue
-    fi
-    pairs+=("$h=$target")
+    ids="$(harness_kits "$h")"
+    pairs+=("$h|$target|${ids// /,}")
   done
   [[ ${#pairs[@]} -eq 0 ]] && return 0
   kit_ready || return 0
 
   local config
   config="$(mktemp "${TMPDIR:-/tmp}/keel-delivery.XXXXXX")"
-  py delivery-config "$config" "$RULES_FILE" "$(codex_dir)/AGENTS.override.md" "${pairs[@]}"
+  py delivery-config "$config" "$(codex_dir)/AGENTS.override.md" "${items[@]}" "${pairs[@]}"
 
   if [[ $DRY_RUN -eq 0 ]]; then
     # The kit treats a missing directory as a harness that is not installed.
-    for pair in "${pairs[@]}"; do mkdir -p "$(dirname "${pair#*=}")"; done
+    for entry in "${pairs[@]}"; do target="${entry#*|}"; mkdir -p "$(dirname "${target%%|*}")"; done
   fi
 
-  local line status
+  local line status pair
   declare -A state=()
   while IFS= read -r line; do
-    [[ "$line" =~ ([a-z]+)\ /\ development-rules\ —\ ([a-z-]+) ]] || continue
-    state[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"
+    [[ "$line" =~ ([a-z]+)\ /\ ([a-z-]+)\ —\ ([a-z-]+) ]] || continue
+    state["${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"]="${BASH_REMATCH[3]}"
   done < <(kit --status --config="$config" 2>&1 || true)
 
+  local pending=0
   for pair in "${pairs[@]}"; do
-    h="${pair%%=*}"; target="${pair#*=}"; status="${state[$h]:-unknown}"
-    case "$status" in
-      wired) report "$h" rules present "$target" ;;
-      not-wired|drifted)
-        if [[ $DRY_RUN -eq 1 ]]; then
-          report "$h" rules would-add "$target ($status)"
-        else
-          backup "$target"
-        fi ;;
-      harness-not-installed)
-        # Only reachable in a dry run: a real run creates the directory first.
-        if [[ $DRY_RUN -eq 1 ]]; then report "$h" rules would-add "$target"
-        else fail "$h" rules "the kit reported '$status' for $target"; fi ;;
-      *) fail "$h" rules "the kit reported '$status' for $target" ;;
-    esac
+    IFS='|' read -r h target ids <<<"$pair"
+    for kit in ${ids//,/ }; do
+      status="${state[$h/$kit]:-unknown}"
+      case "$status" in
+        wired) report "$h" "$(kit_label "$kit")" present "$target" ;;
+        not-wired|drifted)
+          pending=1
+          if [[ $DRY_RUN -eq 1 ]]; then report "$h" "$(kit_label "$kit")" would-add "$target ($status)"
+          else backup "$target"; fi ;;
+        harness-not-installed)
+          # Only reachable in a dry run: a real run creates the directory first.
+          if [[ $DRY_RUN -eq 1 ]]; then report "$h" "$(kit_label "$kit")" would-add "$target"
+          else fail "$h" "$(kit_label "$kit")" "the kit reported '$status' for $target"; fi ;;
+        *) fail "$h" "$(kit_label "$kit")" "the kit reported '$status' for $target" ;;
+      esac
+    done
   done
 
-  if [[ $DRY_RUN -eq 0 ]]; then
+  if [[ $DRY_RUN -eq 0 && $pending -eq 1 ]]; then
     local applied
-    applied="$(kit --apply --yes --config="$config" 2>&1)" || fail rules kit "the kit failed: ${applied##*$'\n'}"
+    applied="$(kit --apply --yes --config="$config" 2>&1)" || fail kit apply "the kit failed: ${applied##*$'\n'}"
     for pair in "${pairs[@]}"; do
-      h="${pair%%=*}"; target="${pair#*=}"; status="${state[$h]:-unknown}"
-      [[ "$status" == not-wired || "$status" == drifted ]] || continue
-      if grep -qF "applied: $h / development-rules" <<<"$applied"; then
-        # Only a block this run created is Keel-core's to remove later.
-        [[ "$status" == not-wired ]] && record "$h" rules
-        report "$h" rules "$([[ $status == not-wired ]] && echo added || echo updated)" "$target"
-      else
-        fail "$h" rules "the kit did not apply $target"
-      fi
+      IFS='|' read -r h target ids <<<"$pair"
+      for kit in ${ids//,/ }; do
+        status="${state[$h/$kit]:-unknown}"
+        [[ "$status" == not-wired || "$status" == drifted ]] || continue
+        if grep -qF "applied: $h / $kit" <<<"$applied"; then
+          # Only a block this run created is Keel-core's to remove later.
+          [[ "$status" == not-wired ]] && record "$h" kit "$kit"
+          report "$h" "$(kit_label "$kit")" "$([[ $status == not-wired ]] && echo added || echo updated)" "$target"
+        else
+          fail "$h" "$(kit_label "$kit")" "the kit did not apply $target"
+        fi
+      done
     done
   fi
   rm -f "$config"
+
+  for h in "$@"; do
+    target="$(rules_target "$h")"
+    if [[ "$(py legacy-rules "$target")" == yes ]]; then
+      report "$h" rules note "$target loads the full development rules always-on (not installed by Keel-core); they duplicate the on-demand ai-governance skill"
+    fi
+  done
 }
 
-uninstall_rules() {
-  local h="$1" target
+uninstall_kits() {
+  local h="$1" target kit
   target="$(rules_target "$h")"
-  if ! recorded "$h" rules; then
-    report "$h" rules kept "not added by this installer"
-    return 0
-  fi
-  if [[ $DRY_RUN -eq 1 ]]; then report "$h" rules would-rm "$target"; return 0; fi
-  backup "$target"
-  py rules-remove "$target" "$RULES_FILE" >/dev/null
-  unrecord "$h" rules
-  report "$h" rules removed "$target"
+  for kit in $(harness_kits "$h"); do
+    if ! recorded "$h" kit "$kit"; then
+      report "$h" "$(kit_label "$kit")" kept "not added by this installer"
+      continue
+    fi
+    if [[ $DRY_RUN -eq 1 ]]; then report "$h" "$(kit_label "$kit")" would-rm "$target"; continue; fi
+    backup "$target"
+    py kit-remove "$target" "$kit" "$(kit_source "$kit")" >/dev/null
+    unrecord "$h" kit "$kit"
+    report "$h" "$(kit_label "$kit")" removed "$target"
+  done
+}
+
+# --- skills: copied into each harness's user skills directory -----------------
+
+# One directory can serve several harnesses: Codex, OpenCode and Pi all read
+# ~/.agents/skills.
+skill_dirs() {
+  local h
+  for h in "$@"; do
+    case "$h" in
+      claude) echo "$(claude_dir)/skills" ;;
+      codex|opencode|pi) echo "$HOME/.agents/skills" ;;
+      antigravity) echo "$(agy_dir)/skills" ;;
+    esac
+  done | awk '!seen[$0]++'
+}
+
+install_skills() {
+  local dir src name dest want have
+  while IFS= read -r dir; do
+    for src in "$REPO_ROOT"/skills/*/SKILL.md; do
+      [[ -f "$src" ]] || continue
+      src="$(dirname "$src")"; name="$(basename "$src")"; dest="$dir/$name"
+      want="$(py tree-hash "$src" "$SKILL_MARK")"
+      if [[ -e "$dest" && ! -f "$dest/$SKILL_MARK" ]]; then
+        report skills "$name" respected "$dest exists and was not installed by Keel-core"
+        continue
+      fi
+      have="$(head -1 "$dest/$SKILL_MARK" 2>/dev/null || true)"
+      if [[ "$have" == "$want" && "$(py tree-hash "$dest" "$SKILL_MARK")" == "$want" ]]; then
+        report skills "$name" present "$dest"
+        continue
+      fi
+      local verb=added
+      [[ -e "$dest" ]] && verb=updated
+      if [[ $DRY_RUN -eq 1 ]]; then report skills "$name" would-add "$dest"; continue; fi
+      rm -rf "$dest"
+      mkdir -p "$dir"
+      cp -R "$src" "$dest"
+      printf '%s\n%s\n' "$want" "$src" > "$dest/$SKILL_MARK"
+      record skill "$dest"
+      report skills "$name" "$verb" "$dest"
+    done
+  done < <(skill_dirs "$@")
+}
+
+uninstall_skills() {
+  local dir src name dest
+  while IFS= read -r dir; do
+    for src in "$REPO_ROOT"/skills/*/SKILL.md; do
+      [[ -f "$src" ]] || continue
+      name="$(basename "$(dirname "$src")")"; dest="$dir/$name"
+      if ! recorded skill "$dest" || [[ ! -f "$dest/$SKILL_MARK" ]]; then
+        report skills "$name" kept "$dest not installed by this installer"
+        continue
+      fi
+      if [[ $DRY_RUN -eq 1 ]]; then report skills "$name" would-rm "$dest"; continue; fi
+      rm -rf "$dest"
+      unrecord skill "$dest"
+      report skills "$name" removed "$dest"
+    done
+  done < <(skill_dirs "$@")
 }
 
 # --- MCP servers ------------------------------------------------------------
 
-# present | absent | v1 (OpenCode only: a legacy entry that OpenCode 2 does not read)
+# present | absent (OpenCode: an entry in either shape, V2 under mcp.servers or V1 directly
+# under mcp, counts as present; opencode v2.4.4 connects both)
 mcp_state() {
   local h="$1" name="$2" file
   file="$(mcp_file "$h")"
@@ -498,7 +694,7 @@ mcp_state() {
     codex) [[ -f "$file" ]] && grep -q "^\[mcp_servers\.$name\]" "$file" && echo present || echo absent ;;
     opencode)
       case "$(py opencode-has "$name" "$(opencode_dir)/opencode.json" "$(opencode_dir)/opencode.jsonc")" in
-        v2) echo present ;; v1) echo v1 ;; *) echo absent ;;
+        v2|v1) echo present ;; *) echo absent ;;
       esac ;;
   esac
 }
@@ -570,7 +766,6 @@ install_mcp() {
     return 0
   fi
   local note=""
-  [[ "$state" == v1 ]] && note=" (a legacy V1 entry exists; OpenCode 2 reads only mcp.servers, so it is left alone and a V2 entry is added)"
   [[ "$h" == codex && "$name" == context7 && -n "${CONTEXT7_API_KEY:-}" ]] && \
     note=" (without the API key: set bearer_token_env_var = \"CONTEXT7_API_KEY\" under [mcp_servers.context7] in $(mcp_file codex) to send it)"
   if [[ $DRY_RUN -eq 1 ]]; then
@@ -631,7 +826,7 @@ for h in $ALL_HARNESSES; do
 done
 
 echo "Keel-core installer ($MODE$([[ $DRY_RUN -eq 1 ]] && echo ', dry run'))"
-echo "  rules: $RULES_FILE"
+echo "  source: $REPO_ROOT"
 if [[ ${#harnesses[@]} -eq 0 ]]; then
   echo "No supported harness detected. Supported: $ALL_HARNESSES"
   exit 0
@@ -639,21 +834,30 @@ fi
 echo "  harnesses: ${harnesses[*]}"
 echo
 
+if [[ $DRY_RUN -eq 1 ]]; then COPY_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keel-copies.XXXXXX")"
+else COPY_DIR="$STATE_DIR/copies"; fi
+
 if [[ $MODE == install ]]; then
   ensure_engram || true
-  deliver_rules "${harnesses[@]}"
+  ensure_live
+  build_copies
+  deliver_kits "${harnesses[@]}"
+  install_skills "${harnesses[@]}"
   for h in "${harnesses[@]}"; do
     install_mcp "$h" context7
     install_mcp "$h" engram
   done
 else
   for h in "${harnesses[@]}"; do
-    uninstall_rules "$h"
+    uninstall_kits "$h"
     uninstall_mcp "$h" context7
     uninstall_mcp "$h" engram
   done
+  uninstall_skills "${harnesses[@]}"
   uninstall_engram
 fi
+
+[[ $DRY_RUN -eq 1 ]] && rm -rf "$COPY_DIR"
 
 echo
 if [[ ${#BACKED_UP[@]} -gt 0 ]]; then

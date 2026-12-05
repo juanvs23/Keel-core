@@ -16,20 +16,21 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 ## Architecture
 
 ### Levels
-1. **Global core** <3k tokens, always active — **implemented**. The always-on set is `AGENTS.md` + `CORE.md` + `CORE_RULES.md`, measured at 1197 words with `wc -w` (~1.9k tokens), well under the ceiling.
+1. **Global core** <3k tokens, always active — **implemented**. `CORE_RULES.md`, the persona and the feedback ledger, installed into each harness by `installer/install.sh`. Measured: the Level 1 set as installed — `CORE_RULES.md`, the persona and the feedback ledger — is 1343 words with the repository templates (`wc -w`), roughly 2.1k tokens, under the 3k ceiling. The persona and the ledger grow with use: with the live files on the development machine the set is 2987 words, roughly 4.7k tokens, above it.
 2. **Project core** <4k tokens, @import per repo — **planned**. No project-core file is shipped.
 3. **Agents** loaded by description — **planned**. `agents/` is empty.
-4. **Skills** on demand — **implemented**. `skills/ai-governance/SKILL.md` carries valid Agent Skills frontmatter, so a loader can discover it. The installer does not install skills yet (`P2.7`), so no harness loads it from Keel-core.
+4. **Skills** on demand — **implemented**. `skills/ai-governance/SKILL.md` carries valid Agent Skills frontmatter, so a loader can discover it, and `installer/install.sh` copies it into each harness's skills directory.
 
 ### Domains
 - ai-governance: **implemented** — rules imported from dev-governance-kit
 - best-practices-development: **planned**
 - security-pentesting: **planned**
 - advanced-development-agents: **planned**
+- design: **planned**
 
 ### Global components
-- `persona/` — the operator's voice template. Present (`persona/PERSONA.template.md`).
-- `live/FEEDBACK-LEDGER.md` — the Profile A memory mirror required by upstream rule 12. Present.
+- `persona/` — identity and adaptation to the operator. The template is `persona/PERSONA.template.md`; the live copy is outside the clone.
+- `live/FEEDBACK-LEDGER.md` — the feedback ledger template, required by upstream rule 12; the live ledger is outside the clone.
 
 ## Entry Points
 
@@ -41,7 +42,7 @@ The system is token-budgeted and multi-harness: AI governance, best practices, s
 - `docs/roadmap.md` — distribution plan
 
 ## Integration
-**Installable, not yet consumable downstream.** `installer/install.sh` writes the development rules, Context7 and Engram into Claude Code, Codex, OpenCode, Pi and Antigravity CLI. No package exists, and the mechanism for a downstream repository to consume the core is planned (roadmap `P2.5`).
+**Installable, not yet consumable downstream.** `installer/install.sh` writes the always-on set, the skills, Context7 and Engram into Claude Code, Codex, OpenCode, Pi and Antigravity CLI. No package exists, and the mechanism for a downstream repository to consume the core is planned (roadmap `P2.5`).
 
 The upstream relationship that does exist: `dev-governance-kit` owns the 16-rule set, and Keel-core holds **one pinned import** of it at `skills/ai-governance/development-rules.md`. Its sha256 is pinned in `skills/ai-governance/development-rules.sha256`, the only sanctioned re-import is `tools/sync-governance-rules.sh`, and `tests/test_rule_set_integrity.py` fails on local drift or a second copy (roadmap `P1.2`, `P1.3`, `P1.9`, all Done). What remains open: the upstream itself is not watched, so an upstream change arrives only when its owner re-imports it.
 
