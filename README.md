@@ -1,6 +1,6 @@
 # Keel-core
 
-Modular core of skills and tools for multi-harness: Claude Code, OpenCode, Codex, Pi.
+Modular core of skills and tools for multi-harness: Claude Code, OpenCode, Codex, Pi, Antigravity CLI.
 
 **The credo** - the direction every rule serves - is in [`CORE_RULES.md`](CORE_RULES.md). It is the only statement of intent in this repository.
 
@@ -27,7 +27,7 @@ Level 2 per-project core <4k tokens.
 Level 3 agents by description only.
 Level 4 skills on demand.
 
-Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1170 words (`wc -w`), roughly 1.8k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
+Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1197 words (`wc -w`), roughly 1.9k tokens — under the 3k ceiling. A `/cost` measurement before and after loading it is still pending (roadmap `P4.5`).
 
 ## Structure
 
@@ -37,7 +37,7 @@ Measured: the Level 1 set (`AGENTS.md` + `CORE.md` + `CORE_RULES.md`) is 1170 wo
 - `docs/` — context, roadmap, changelog, and `docs/contracts.md`: the clause-to-guard registry
 - `persona/` — persona template for the operator's voice
 - `live/` — `live/FEEDBACK-LEDGER.md`, the Profile A memory mirror
-- `installer/` — dependency check script and its README
+- `installer/` — the installer and its contract (`installer/README.md`)
 
 ## Current state
 
@@ -45,12 +45,12 @@ Works today:
 - The global rule set (`CORE_RULES.md`, 10 condensed rules) and the always-on core files.
 - The `ai-governance` skill file: valid Agent Skills frontmatter, so a loader can discover it, plus the 16 upstream rules, templates and manifesto.
 - The Profile A feedback ledger (`live/FEEDBACK-LEDGER.md`).
-- `bash installer/install.sh` — a dependency **check** for `engram` and `codegraph`.
-- Eight guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command, the declared sources and the semantic contradiction check (`tests/`).
+- `bash installer/install.sh` — installs the development rules, Context7 and Engram into Claude Code (CLI and desktop), Codex, OpenCode, Pi and Antigravity CLI, respecting what is already configured (`installer/README.md`).
+- Nine guards: the skill frontmatter contract, the rule-set integrity, the documented paths, the declared domains, the named skills, the canonical command, the declared sources, the semantic contradiction check and the installer contract (`tests/`).
 
 Does not work today:
-- **Guard coverage**: the guards cover what exists on disk, and they pass. They do not cover the planned domains and agents, because those artifacts do not exist yet. Seven of them are syntactic. The eighth, added by `P4.7`, reads prose, but only for one signature: one fact listed as both working and not working. It cannot see a stale number or a step described as open after it closed. A count written by hand in a document (guards, words, templates) is not checked against the tree by any guard.
-- **Distribution**: the repository is public, but there is no npm package (`package.json` does not exist) and harness installation (Claude Code / OpenCode / Codex / Pi) is not implemented.
+- **Guard coverage**: the guards cover what exists on disk, and they pass. They do not cover the planned domains and agents, because those artifacts do not exist yet. Seven of them are syntactic. The semantic one, added by `P4.7`, reads prose, but only for one signature: one fact listed as both working and not working; it cannot see a stale number or a step described as open after it closed. The installer guard runs the script against stub CLIs, so it cannot prove the real CLIs still accept its flags. A count written by hand in a document (guards, words, templates) is not checked against the tree by any guard.
+- **Distribution**: there is no npm package (`package.json` does not exist), no mechanism for a downstream repository to consume the core (`P2.5`), and the installer does not install the always-on core files or skills (`P2.7`).
 - **The three planned domains** and the agent definitions in `agents/`.
 
 The ordered plan to close each gap is `docs/roadmap.md`.
@@ -69,15 +69,16 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.11+ (`uv python install 3
 
 ## Quick start
 
-There is no npm package and no `package.json` in this repository. The only command that exists today is:
+There is no npm package and no `package.json` in this repository. Clone it and run:
 
 ```bash
+bash installer/install.sh --dry-run
 bash installer/install.sh
 ```
 
-It verifies that the `engram` and `codegraph` binaries are present and prints install guidance for missing ones. It installs nothing, writes no harness configuration, creates no symlinks, and wires no MCP servers.
+It installs the pinned development rules (delivered by the `dev-governance-kit` installer, which owns them), the Context7 MCP server and the Engram MCP server (plus the `engram` binary when it is missing) into every harness it detects. It leaves existing servers and rules blocks alone and reports them, backs up every file before changing it, and `--uninstall` removes only what it added. The contract is `installer/README.md`.
 
-Harness installation — copying the always-on core into `~/.claude/`, `~/.codex/`, and the other harness targets — is **not implemented yet** (roadmap Phase 2).
+Claude Code receives an `@import` of the rules file in this clone, so moving or deleting the clone breaks that import: re-run the installer from the new location.
 
 ## License
 
