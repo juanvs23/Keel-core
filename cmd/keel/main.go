@@ -36,7 +36,7 @@ const (
 const usage = `keel: the Keel-core installer (skeleton, provisional name)
 
 Usage:
-  keel doctor [--root DIR] [--components DIR] [--state-dir DIR] [--json]
+  keel doctor [--root DIR] [--components DIR] [--state-dir DIR] [--live-dir DIR] [--fix [--yes]] [--json]
   keel plan   [--root DIR] [--components DIR] [--component ID]... [--set ID.OPTION=VALUE]... [--out FILE]
   keel tui    [--root DIR] [--components DIR] [--out FILE]
   keel harnesses [--json]
@@ -108,35 +108,112 @@ func newFlags(name string, stderr io.Writer) *flag.FlagSet {
 	return fs
 }
 
+// diagnose is everything doctor checks, in one report.
+func diagnose(c common, stateDir, liveDir string, system func() (harness.Env, error)) (doctor.Report, error) {
+	rep, err := doctor.Run(c.root, c.dir())
+	if err != nil {
+		return rep, err
+	}
+	if stateDir != "" {
+		rep.Findings = append(rep.Findings, doctor.Backups(stateDir)...)
+		rep.Findings = append(rep.Findings, installationFindings(c, stateDir, liveDir, system)...)
+	}
+	if rep.Findings == nil {
+		rep.Findings = []doctor.Finding{}
+	}
+	return rep, nil
+}
+
+// fixable is the list of repairs --fix may run: a command a finding names is
+// run only when it is here, so a remedy text can never make doctor execute
+// something it was not built to.
+var fixable = map[string]bool{"keel install": true}
+
+// repairable says whether --fix may run a finding's remedy: it must be a
+// command, and one on the list.
+func repairable(f doctor.Finding) bool { return f.Remedy.Kind == "command" && fixable[f.Remedy.Text] }
+
 func runDoctor(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {
 	var c common
 	fs := newFlags("doctor", stderr)
 	c.bind(fs)
 	asJSON := fs.Bool("json", false, "print the report as JSON")
+	fix := fs.Bool("fix", false, "run the repairs the findings name (today: keel install), with a backup, then check again; shows the plan and asks first")
+	yes := fs.Bool("yes", false, "with --fix: do not ask; for a model or a script")
 	stateDir := fs.String("state-dir", "", "state directory whose backups and record are checked (default as for restore)")
 	liveDir := fs.String("live-dir", "", "where the live persona and ledger are (default KEEL_LIVE_DIR, else ~/.config/keel-core)")
 	if fs.Parse(args) != nil {
-		return exitUsage
-	}
-	rep, err := doctor.Run(c.root, c.dir())
-	if err != nil {
-		fmt.Fprintf(stderr, "keel: %v\n", err)
 		return exitUsage
 	}
 	dir := *stateDir
 	if dir == "" {
 		dir, _ = backup.DefaultStateDir()
 	}
-	if dir != "" {
-		rep.Findings = append(rep.Findings, doctor.Backups(dir)...)
-		rep.Findings = append(rep.Findings, installationFindings(c, dir, *liveDir, system)...)
+	rep, err := diagnose(c, dir, *liveDir, system)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel: %v\n", err)
+		return exitUsage
 	}
-	if rep.Findings == nil {
-		rep.Findings = []doctor.Finding{}
+	if *fix {
+		// The plan comes first: what would run, and for which findings.
+		var plan []string
+		seen := map[string]bool{}
+		for _, f := range rep.Findings {
+			if repairable(f) && !seen[f.Remedy.Text] {
+				seen[f.Remedy.Text] = true
+				plan = append(plan, f.Remedy.Text)
+			}
+		}
+		if len(plan) > 0 {
+			fmt.Fprintf(stderr, "repair plan: %s (changes the harness files, with a backup; keel restore latest undoes it)\n", strings.Join(plan, ", "))
+			if !*yes {
+				if !term.IsTerminal(os.Stdin.Fd()) {
+					fmt.Fprintln(stderr, "keel: not confirmed; run again with --yes to apply the plan without a terminal")
+					return exitNotSaved
+				}
+				fmt.Fprint(stderr, "run it? [y/N] ")
+				var answer string
+				fmt.Fscanln(os.Stdin, &answer)
+				if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
+					fmt.Fprintln(stderr, "keel: not confirmed, nothing changed")
+					return exitNotSaved
+				}
+			}
+		}
+		var applied []string
+		done := map[string]bool{}
+		for _, f := range rep.Findings {
+			if f.Remedy.Kind != "command" || done[f.Remedy.Text] {
+				continue
+			}
+			done[f.Remedy.Text] = true
+			if !repairable(f) {
+				fmt.Fprintf(stderr, "keel: not run, %q is not a repair doctor knows\n", f.Remedy.Text)
+				continue
+			}
+			opts, ok := installOptions(c, dir, *liveDir, system)
+			if !ok {
+				fmt.Fprintln(stderr, "keel: cannot repair, no supported harness detected")
+				continue
+			}
+			if _, err := install.Run(opts, backup.Open(dir)); err != nil {
+				fmt.Fprintf(stderr, "keel: %s failed and was undone: %v\n", f.Remedy.Text, err)
+				continue
+			}
+			applied = append(applied, f.Remedy.Text)
+		}
+		if rep, err = diagnose(c, dir, *liveDir, system); err != nil {
+			fmt.Fprintf(stderr, "keel: %v\n", err)
+			return exitUsage
+		}
+		rep.Applied = applied
 	}
 	if *asJSON {
 		writeJSON(stdout, rep)
 	} else {
+		for _, a := range rep.Applied {
+			fmt.Fprintf(stdout, "ran: %s (keel restore latest undoes it)\n", a)
+		}
 		fmt.Fprintf(stdout, "checked %d components\n", rep.Checked)
 		for _, f := range rep.Findings {
 			where := f.Check
@@ -155,17 +232,16 @@ func runDoctor(args []string, stdout, stderr io.Writer, system func() (harness.E
 	return exitOK
 }
 
-// installationFindings checks what the installer left in the detected
-// harnesses. A harness file that cannot even be read for the check (a begin
-// marker with no end, say) is itself a finding.
-func installationFindings(c common, stateDir, liveDir string, system func() (harness.Env, error)) []doctor.Finding {
+// installOptions is what install needs, from the manifests and the detected
+// harnesses; false when there is no harness to deliver to.
+func installOptions(c common, stateDir, liveDir string, system func() (harness.Env, error)) (install.Options, bool) {
 	res, err := manifest.Load(c.dir())
 	if err != nil {
-		return nil
+		return install.Options{}, false
 	}
 	env, err := system()
 	if err != nil {
-		return nil
+		return install.Options{}, false
 	}
 	if liveDir == "" {
 		liveDir = install.DefaultLiveDir(env)
@@ -176,9 +252,15 @@ func installationFindings(c common, stateDir, liveDir string, system func() (har
 			hs = append(hs, h)
 		}
 	}
-	found, err := doctor.Installation(install.Options{
-		Root: c.root, Components: res.Components, Harnesses: hs, LiveDir: liveDir, StateDir: stateDir, Home: env.Home,
-	})
+	return install.Options{Root: c.root, Components: res.Components, Harnesses: hs, LiveDir: liveDir, StateDir: stateDir, Home: env.Home}, len(hs) > 0
+}
+
+// installationFindings checks what the installer left in the detected
+// harnesses. A harness file that cannot even be read for the check (a begin
+// marker with no end, say) is itself a finding.
+func installationFindings(c common, stateDir, liveDir string, system func() (harness.Env, error)) []doctor.Finding {
+	opts, _ := installOptions(c, stateDir, liveDir, system)
+	found, err := doctor.Installation(opts)
 	if err != nil {
 		found = append(found, doctor.Finding{Check: "installation-unreadable", Severity: doctor.Blocking,
 			Message: err.Error(), Remedy: doctor.Remedy{Kind: "manual", Text: "Fix the file the message names, then run keel doctor again."}})

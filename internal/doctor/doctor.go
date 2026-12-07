@@ -40,6 +40,8 @@ type Finding struct {
 type Report struct {
 	Checked  int       `json:"checked"`
 	Findings []Finding `json:"findings"`
+	// Applied lists the remedies --fix ran, so a report says what changed.
+	Applied []string `json:"applied,omitempty"`
 }
 
 // Healthy is true when nothing blocks.
