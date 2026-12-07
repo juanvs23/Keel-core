@@ -1,12 +1,19 @@
-// Package install delivers the always-on set (core rules, persona, feedback
-// ledger) into the detected harnesses. It does what installer/install.sh does
-// for that set, with the same ids and the same files, so an installation made by
-// one is recognised by the other and nothing is loaded twice.
+// Package install connects every detected harness to one central file, the hub:
+// <config dir>/keel-core.md, generated from the core rules. A harness names the
+// hub and nothing else of Keel-core; the persona and the feedback ledger are
+// lines inside the hub, so a complement added later changes the hub and no
+// harness file.
 //
-// The core reaches a harness from an installed copy, never from the repository.
+// Each harness is connected the way it can be:
+//
+//	import  an "@path" line in its rules file          (Claude Code)
+//	link    an "@[keel-core](path)" line in that file   (Antigravity CLI)
+//	json    an entry in the "instructions" list of its JSON config (OpenCode)
+//	block   a managed block holding a copy of the hub   (Codex, Pi: no include syntax)
+//
 // The persona and the ledger are live files: created from their template when
-// missing, never overwritten, never part of a backup (restoring a backup must
-// not delete what the operator wrote). Every harness file is changed inside one
+// missing, never overwritten, never part of a backup (restoring a backup must not
+// delete what the operator wrote). Every harness file is changed inside one
 // backup operation, so a failure undoes the whole run and one restore undoes it
 // later.
 package install
@@ -18,7 +25,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 
 	"github.com/juanvs23/Keel-core/internal/backup"
@@ -27,58 +33,47 @@ import (
 	"github.com/juanvs23/Keel-core/internal/manifest"
 )
 
-// item is one always-on piece. The ids name managed blocks (governance-kit:<id>),
-// so they never change once installed.
-type item struct {
-	label    string
-	importID string // block id of the pointer, for a harness that imports files
-	copyID   string // block id of the copy, for a harness that does not
-	copy     string // file name of the copy under the copies directory
-	pointer  string // file name of the pointer under the copies directory
-	live     string // path of the live file under the live directory; empty for the core
+const (
+	// HubFile is the name of the central file, inside the config directory.
+	HubFile = "keel-core.md"
+	// BlockID names the managed block of a harness that cannot import. It never
+	// changes once installed.
+	BlockID = "keel-core"
+	label   = "keel-core"
+)
+
+// A complement is a live file the hub connects: it is written by the agent and
+// read by every harness through the hub.
+type complement struct {
+	label string
+	rel   string // path under the config directory, with "/"
 }
 
-// kinds says which always-on pieces exist. A component of a listed kind needs
-// only a manifest; a new kind is one row here.
-var kinds = map[string]item{
-	"core":    {label: "core", importID: "keel-core-rules", copyID: "keel-core-rules", copy: "core-rules.md", pointer: "core-rules.md"},
-	"persona": {label: "persona", importID: "keel-persona", copyID: "keel-persona-copy", copy: "persona.md", pointer: "persona-pointer.md", live: filepath.Join("persona", "PERSONA.md")},
-	"ledger":  {label: "ledger", importID: "keel-ledger", copyID: "keel-ledger-copy", copy: "ledger.md", pointer: "ledger-pointer.md", live: filepath.Join("live", "FEEDBACK-LEDGER.md")},
+// complements says which kinds of component are connected to the hub. A
+// component of a listed kind needs only a manifest; a new kind is one row here.
+var complements = map[string]complement{
+	"persona": {"persona", "persona/PERSONA.md"},
+	"ledger":  {"ledger", "live/FEEDBACK-LEDGER.md"},
 }
 
-// Delivers says whether a component belongs to the always-on set this package
-// delivers.
-func Delivers(c manifest.Component) bool {
-	_, ok := kinds[c.Kind]
-	return ok && len(c.Sources) > 0
-}
-
-// order is the order the pieces reach a file, as in installer/install.sh. It is
-// by kind and not by manifest name, so it does not depend on how files sort.
-var order = []string{"core", "persona", "ledger"}
-
-func sortByKind(comps []manifest.Component) []manifest.Component {
-	rank := func(k string) int { return slices.Index(order, k) }
-	out := slices.Clone(comps)
-	slices.SortStableFunc(out, func(a, b manifest.Component) int { return rank(a.Kind) - rank(b.Kind) })
-	return out
-}
+// order is the order complements appear in the hub.
+var order = []string{"persona", "ledger"}
 
 // Row is one line of the report.
 type Row struct {
 	Harness string `json:"harness"`
 	Item    string `json:"item"`
-	Status  string `json:"status"` // present, added, updated, would-add, would-update, failed
+	Status  string `json:"status"` // present, added, updated, removed, kept, would-*, failed
 	Detail  string `json:"detail,omitempty"`
 }
 
 // Options say what to install and where.
 type Options struct {
 	Root       string               // repository root; the sources are under it
-	Components []manifest.Component // the chosen components, in order
-	Harnesses  []harness.Info       // the harnesses to deliver to
-	LiveDir    string               // where the live persona and ledger are
-	StateDir   string               // where copies and backups are kept
+	Components []manifest.Component // the chosen components
+	Harnesses  []harness.Info       // the harnesses to connect
+	LiveDir    string               // the config directory: the hub and the live files are here
+	StateDir   string               // where backups and the record are kept
 	Home       string
 	DryRun     bool
 }
@@ -94,25 +89,21 @@ func DefaultLiveDir(e harness.Env) string {
 	return filepath.Join(e.Home, ".config", "keel-core")
 }
 
-func pointerText(live string) string {
-	return fmt.Sprintf("> Live file: %s, loaded below. Write every change to it.\n\n@%s\n", live, live)
+// HubPath is where the hub is.
+func (o Options) HubPath() string { return filepath.Join(o.LiveDir, HubFile) }
+
+// Delivers says whether a component takes part in the hub: the core is its
+// source, and a complement is connected to it.
+func Delivers(c manifest.Component) bool {
+	if len(c.Sources) == 0 {
+		return false
+	}
+	_, ok := complements[c.Kind]
+	return ok || c.Kind == "core"
 }
 
-func copyText(live, content string) string {
-	return fmt.Sprintf("> Always-on copy of the live file %s, refreshed by the Keel-core installer.\n"+
-		"> Read it here; write every change to the live file, never to this block.\n\n%s\n", live, strings.TrimSpace(content))
-}
-
-// need is what one item delivers: the text a block carries and the file a
-// harness that imports points at.
-type need struct {
-	it        item
-	pointerAt string // path a harness that imports is pointed at
-	blockText string // text a harness without imports receives
-}
-
-// File is a file the installer keeps: an installed copy or pointer, or a live
-// file created from its template.
+// File is a file the installer keeps: the hub, or a live file created from its
+// template.
 type File struct {
 	Path string
 	Data []byte
@@ -127,120 +118,113 @@ func readIfExists(p string) (string, bool, error) {
 	return string(b), err == nil, err
 }
 
-// desired works out what an install would leave on disk, and writes nothing.
+// Wanted is what an install leaves on disk.
+type Wanted struct {
+	HubPath    string
+	HubText    string // the hub: the core and the lines that connect the complements
+	Flat       string // the hub with every complement inlined, for a harness that cannot import
+	Files      []File
+	LiveRows   []Row
+	Deliveries []Delivery
+}
+
+// Delivery is the connection of one harness.
+type Delivery struct {
+	Harness harness.Info
+	Target  string // the file that changes: the rules file, or the JSON config
+	Value   string // the line or the list entry; empty for a block
+	Flat    string // what a block holds
+}
+
+func isWindows() bool { return runtime.GOOS == "windows" }
+
+// target is the file a harness's connection lives in.
+func target(h harness.Info) string {
+	if h.Strategy == "json" {
+		return h.Config
+	}
+	return h.Rules
+}
+
+// Expected works out what an install would leave on disk, and writes nothing.
 // Run writes it; doctor compares it with what is there.
-func desired(o Options) (needs []need, files []File, rows []Row, err error) {
-	copies := filepath.Join(o.StateDir, "copies")
-	for _, c := range sortByKind(o.Components) {
-		it, ok := kinds[c.Kind]
-		if !ok || len(c.Sources) == 0 {
-			continue // a kind the always-on set does not deliver
+func Expected(o Options) (Wanted, error) {
+	w := Wanted{HubPath: o.HubPath()}
+	var core string
+	var haveCore bool
+	byKind := map[string]manifest.Component{}
+	for _, c := range o.Components {
+		if !Delivers(c) {
+			continue
 		}
-		srcText, err := os.ReadFile(filepath.Join(o.Root, filepath.FromSlash(c.Sources[0])))
-		if err != nil {
-			return nil, nil, rows, fmt.Errorf("%s: cannot read its source %s: %w", c.ID, c.Sources[0], err)
-		}
-		n := need{it: it}
-		if it.live == "" {
-			// The core: an installed copy, so editing the repository changes nothing a harness loads.
-			n.pointerAt = filepath.Join(copies, it.copy)
-			n.blockText = string(srcText)
-			files = append(files, File{Path: n.pointerAt, Data: srcText})
-		} else {
-			live := filepath.Join(o.LiveDir, it.live)
-			text, exists, err := readIfExists(live)
+		if c.Kind == "core" {
+			b, err := os.ReadFile(filepath.Join(o.Root, filepath.FromSlash(c.Sources[0])))
 			if err != nil {
-				return nil, nil, rows, err
+				return w, fmt.Errorf("%s: cannot read its source %s: %w", c.ID, c.Sources[0], err)
 			}
-			if !exists {
-				text = string(srcText)
-				files = append(files, File{Path: live, Data: srcText, Live: true})
-				rows = append(rows, Row{"live", it.label, map[bool]string{true: "would-add", false: "added"}[o.DryRun], live + ", from " + c.Sources[0]})
-			} else {
-				rows = append(rows, Row{"live", it.label, "present", live})
-			}
-			n.pointerAt = filepath.Join(copies, it.pointer)
-			n.blockText = copyText(live, text)
-			files = append(files,
-				File{Path: filepath.Join(copies, it.copy), Data: []byte(n.blockText)},
-				File{Path: n.pointerAt, Data: []byte(pointerText(live))})
-		}
-		needs = append(needs, n)
-	}
-	return needs, files, rows, nil
-}
-
-// Run installs. In a dry run it writes nothing and says what it would do.
-func Run(o Options, store backup.Store) ([]Row, error) {
-	needs, files, rows, err := desired(o)
-	if err != nil {
-		return rows, err
-	}
-	for _, f := range files {
-		if o.DryRun {
+			core, haveCore = strings.TrimSpace(string(b)), true
 			continue
 		}
-		if f.Live {
-			if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
-				return rows, err
-			}
-			if err := backup.WriteFileAtomic(f.Path, f.Data, 0o644); err != nil {
-				return rows, err
-			}
-			continue
-		}
-		if err := o.write(f.Path, f.Data); err != nil {
-			return rows, err
-		}
+		byKind[c.Kind] = c
+	}
+	if !haveCore {
+		return w, errors.New("no core component: nothing to generate the hub from")
 	}
 
-	// Every harness file goes into one backup operation.
-	var paths []string
+	hub, flat := core, core
+	var lines []string
+	for _, kind := range order {
+		c, ok := byKind[kind]
+		if !ok {
+			continue
+		}
+		comp := complements[kind]
+		live := filepath.Join(o.LiveDir, filepath.FromSlash(comp.rel))
+		text, exists, err := readIfExists(live)
+		if err != nil {
+			return w, err
+		}
+		if !exists {
+			tpl, err := os.ReadFile(filepath.Join(o.Root, filepath.FromSlash(c.Sources[0])))
+			if err != nil {
+				return w, fmt.Errorf("%s: cannot read its source %s: %w", c.ID, c.Sources[0], err)
+			}
+			text = string(tpl)
+			w.Files = append(w.Files, File{Path: live, Data: tpl, Live: true})
+			w.LiveRows = append(w.LiveRows, Row{"live", comp.label, map[bool]string{true: "would-add", false: "added"}[o.DryRun], live + ", from " + c.Sources[0]})
+		} else {
+			w.LiveRows = append(w.LiveRows, Row{"live", comp.label, "present", live})
+		}
+		lines = append(lines, "@"+comp.rel)
+		flat += fmt.Sprintf("\n\n## %s\n> Copy of the live file %s, refreshed by the Keel-core installer. Write every change to the live file, never to this block.\n\n%s",
+			comp.label, live, strings.TrimSpace(text))
+	}
+	if len(lines) > 0 {
+		hub += "\n\n## Connected complements\nLive files written by the agent, read through this file by every harness.\n" + strings.Join(lines, "\n")
+	}
+	w.HubText, w.Flat = hub+"\n", flat+"\n"
+	w.Files = append([]File{{Path: w.HubPath, Data: []byte(w.HubText)}}, w.Files...)
+
 	for _, h := range o.Harnesses {
-		paths = append(paths, h.Rules)
-	}
-	var out []Row
-	var added []string
-	deliver1 := func() error {
-		for _, h := range o.Harnesses {
-			if err := deliver.CheckNotProtected(h.Rules, h.NeverTouch); err != nil {
-				return fmt.Errorf("%s: %w", h.ID, err)
-			}
-			for _, n := range needs {
-				r, err := o.deliverOne(h, n)
-				out = append(out, r)
-				if r.Status == "added" {
-					added = append(added, recordLine(h.ID, n.blockID(h)))
-				}
-				if err != nil {
-					return fmt.Errorf("%s / %s: %w", h.ID, n.it.label, err)
-				}
-			}
+		d := Delivery{Harness: h, Target: target(h)}
+		switch h.Strategy {
+		case "import":
+			d.Value = deliver.ImportLine(w.HubPath, o.Home, isWindows())
+		case "link":
+			d.Value = "@[" + label + "](" + deliver.Tilde(w.HubPath, o.Home, isWindows()) + ")"
+		case "json":
+			d.Value = deliver.Tilde(w.HubPath, o.Home, isWindows())
+		case "block":
+			d.Flat = w.Flat
+		default:
+			return w, fmt.Errorf("%s: unknown strategy %q", h.ID, h.Strategy)
 		}
-		return nil
+		w.Deliveries = append(w.Deliveries, d)
 	}
-	if o.DryRun || len(paths) == 0 {
-		err = deliver1()
-	} else {
-		err = store.Apply("install", paths, deliver1)
-	}
-	if err == nil && !o.DryRun {
-		// Only what this run created is the installer's to remove later.
-		err = changeRecord(o.StateDir, added, nil)
-	}
-	return append(rows, out...), err
+	return w, nil
 }
 
-// blockID is the id a harness records for a piece: the pointer's for a harness
-// that imports, the copy's for one that does not.
-func (n need) blockID(h harness.Info) string {
-	if h.Strategy == "import" {
-		return n.it.importID
-	}
-	return n.it.copyID
-}
-
-// write puts a file in the installed copies, only when it differs.
+// write puts a generated file down, only when it differs.
 func (o Options) write(path string, data []byte) error {
 	if o.DryRun {
 		return nil
@@ -256,11 +240,81 @@ func (o Options) write(path string, data []byte) error {
 	return backup.WriteFileAtomic(path, data, 0o644)
 }
 
-func (o Options) deliverOne(h harness.Info, n need) (Row, error) {
-	row := Row{Harness: h.ID, Item: n.it.label, Detail: h.Rules}
-	verb := func(present bool, stale bool) string {
+// Run installs. In a dry run it writes nothing and says what it would do.
+func Run(o Options, store backup.Store) ([]Row, error) {
+	w, err := Expected(o)
+	if err != nil {
+		return nil, err
+	}
+	rows := w.LiveRows
+	for _, f := range w.Files {
+		if f.Live {
+			if o.DryRun {
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
+				return rows, err
+			}
+			if err := backup.WriteFileAtomic(f.Path, f.Data, 0o644); err != nil {
+				return rows, err
+			}
+			continue
+		}
+		cur, exists, err := readIfExists(f.Path)
+		if err != nil {
+			return rows, err
+		}
+		status := "present"
 		switch {
-		case present && !stale:
+		case !exists:
+			status = map[bool]string{true: "would-add", false: "added"}[o.DryRun]
+		case cur != string(f.Data):
+			status = map[bool]string{true: "would-update", false: "updated"}[o.DryRun]
+		}
+		rows = append([]Row{{"hub", label, status, f.Path}}, rows...)
+		if err := o.write(f.Path, f.Data); err != nil {
+			return rows, err
+		}
+	}
+
+	var paths []string
+	for _, d := range w.Deliveries {
+		paths = append(paths, d.Target)
+	}
+	var out []Row
+	var added []string
+	fn := func() error {
+		for _, d := range w.Deliveries {
+			if err := deliver.CheckNotProtected(d.Target, d.Harness.NeverTouch); err != nil {
+				return fmt.Errorf("%s: %w", d.Harness.ID, err)
+			}
+			r, err := o.connect(d, w)
+			out = append(out, r)
+			if r.Status == "added" {
+				added = append(added, recordLine(d.Harness.ID, BlockID))
+			}
+			if err != nil {
+				return fmt.Errorf("%s: %w", d.Harness.ID, err)
+			}
+		}
+		return nil
+	}
+	if o.DryRun || len(paths) == 0 {
+		err = fn()
+	} else {
+		err = store.Apply("install", paths, fn)
+	}
+	if err == nil && !o.DryRun {
+		err = changeRecord(o.StateDir, added, nil)
+	}
+	return append(rows, out...), err
+}
+
+func (o Options) connect(d Delivery, w Wanted) (Row, error) {
+	row := Row{Harness: d.Harness.ID, Item: label, Detail: d.Target}
+	status := func(present, current bool) string {
+		switch {
+		case present && current:
 			return "present"
 		case o.DryRun && present:
 			return "would-update"
@@ -271,95 +325,119 @@ func (o Options) deliverOne(h harness.Info, n need) (Row, error) {
 		}
 		return "added"
 	}
-	if h.Strategy == "import" {
-		line := deliver.ImportLine(n.pointerAt, o.Home, runtime.GOOS == "windows")
-		has, err := deliver.HasImport(h.Rules, line)
-		if err != nil {
-			row.Status = "failed"
-			return row, err
+	fail := func(err error) (Row, error) { row.Status = "failed"; return row, err }
+
+	switch d.Harness.Strategy {
+	case "import", "link":
+		var has bool
+		var err error
+		if d.Harness.Strategy == "import" {
+			// by what it points at, not by how the path is spelled
+			has, err = deliver.HasImportOf(d.Target, w.HubPath, o.Home)
+		} else {
+			has, err = deliver.HasImport(d.Target, d.Value)
 		}
-		row.Status = verb(has, false)
+		if err != nil {
+			return fail(err)
+		}
+		row.Status = status(has, true)
 		if !has && !o.DryRun {
-			if _, err := deliver.ApplyImport(h.Rules, line); err != nil {
-				row.Status = "failed"
-				return row, err
+			if _, err := deliver.ApplyImport(d.Target, d.Value); err != nil {
+				return fail(err)
 			}
 		}
-		return row, nil
-	}
-	st, err := deliver.InspectBlock(h.Rules, n.it.copyID, n.blockText)
-	if err != nil {
-		row.Status = "failed"
-		return row, err
-	}
-	row.Status = verb(st.Present, !st.MatchesContent)
-	if row.Status == "present" || o.DryRun {
-		return row, nil
-	}
-	if _, err := deliver.ApplyBlock(h.Rules, n.it.copyID, n.blockText); err != nil {
-		row.Status = "failed"
-		return row, err
+	case "json":
+		has, err := deliver.HasInList(d.Target, "instructions", d.Value)
+		if err != nil {
+			return fail(err)
+		}
+		row.Status = status(has, true)
+		if !has && !o.DryRun {
+			if _, err := deliver.AddToList(d.Target, "instructions", d.Value); err != nil {
+				return fail(err)
+			}
+		}
+	case "block":
+		st, err := deliver.InspectBlock(d.Target, BlockID, d.Flat)
+		if err != nil {
+			return fail(err)
+		}
+		row.Status = status(st.Present, st.MatchesContent)
+		if row.Status != "present" && !o.DryRun {
+			if _, err := deliver.ApplyBlock(d.Target, BlockID, d.Flat); err != nil {
+				return fail(err)
+			}
+		}
 	}
 	return row, nil
 }
 
 // Uninstall removes what Install recorded, and only that: an entry the operator
-// wrote, or one this installer did not add, is kept and said so. Live files and
-// the installed copies stay. Every harness file changes inside one backup
-// operation, like an install.
+// wrote, or one this installer did not add, is kept and said so. The hub, the
+// live files and everything else stay. Every harness file changes inside one
+// backup operation, like an install.
 func Uninstall(o Options, store backup.Store) ([]Row, error) {
-	copies := filepath.Join(o.StateDir, "copies")
 	rec, err := readRecord(o.StateDir)
 	if err != nil {
 		return nil, err
 	}
-	var needs []need
-	for _, c := range sortByKind(o.Components) {
-		if it, ok := kinds[c.Kind]; ok && len(c.Sources) > 0 {
-			n := need{it: it, pointerAt: filepath.Join(copies, it.pointer)}
-			needs = append(needs, n)
+	// The hub is not generated here: only the paths and values are needed.
+	hub := o.HubPath()
+	var ds []Delivery
+	for _, h := range o.Harnesses {
+		d := Delivery{Harness: h, Target: target(h)}
+		switch h.Strategy {
+		case "import":
+			d.Value = deliver.ImportLine(hub, o.Home, isWindows())
+		case "link":
+			d.Value = "@[" + label + "](" + deliver.Tilde(hub, o.Home, isWindows()) + ")"
+		case "json":
+			d.Value = deliver.Tilde(hub, o.Home, isWindows())
 		}
+		ds = append(ds, d)
 	}
 	var paths []string
-	for _, h := range o.Harnesses {
-		paths = append(paths, h.Rules)
+	for _, d := range ds {
+		paths = append(paths, d.Target)
 	}
 	var rows []Row
 	var removed []string
 	fn := func() error {
-		for _, h := range o.Harnesses {
-			if err := deliver.CheckNotProtected(h.Rules, h.NeverTouch); err != nil {
-				return fmt.Errorf("%s: %w", h.ID, err)
+		for _, d := range ds {
+			if err := deliver.CheckNotProtected(d.Target, d.Harness.NeverTouch); err != nil {
+				return fmt.Errorf("%s: %w", d.Harness.ID, err)
 			}
-			for _, n := range needs {
-				id := n.blockID(h)
-				row := Row{Harness: h.ID, Item: n.it.label, Detail: h.Rules}
-				line := recordLine(h.ID, id)
-				if !rec[line] {
-					row.Status, row.Detail = "kept", "not added by this installer"
-					rows = append(rows, row)
-					continue
-				}
-				if o.DryRun {
-					row.Status = "would-remove"
-					rows = append(rows, row)
-					continue
-				}
-				var err error
-				if h.Strategy == "import" {
-					_, err = deliver.RemoveImport(h.Rules, n.pointerAt, o.Home)
-				} else {
-					_, err = deliver.RemoveBlock(h.Rules, id)
-				}
-				if err != nil {
-					row.Status = "failed"
-					rows = append(rows, row)
-					return fmt.Errorf("%s / %s: %w", h.ID, n.it.label, err)
-				}
-				row.Status = "removed"
+			row := Row{Harness: d.Harness.ID, Item: label, Detail: d.Target}
+			line := recordLine(d.Harness.ID, BlockID)
+			if !rec[line] {
+				row.Status, row.Detail = "kept", "not added by this installer"
 				rows = append(rows, row)
-				removed = append(removed, line)
+				continue
 			}
+			if o.DryRun {
+				row.Status = "would-remove"
+				rows = append(rows, row)
+				continue
+			}
+			var err error
+			switch d.Harness.Strategy {
+			case "import":
+				_, err = deliver.RemoveImport(d.Target, hub, o.Home)
+			case "link":
+				_, err = deliver.RemoveLine(d.Target, d.Value)
+			case "json":
+				_, err = deliver.RemoveFromList(d.Target, "instructions", d.Value)
+			case "block":
+				_, err = deliver.RemoveBlock(d.Target, BlockID)
+			}
+			if err != nil {
+				row.Status = "failed"
+				rows = append(rows, row)
+				return fmt.Errorf("%s: %w", d.Harness.ID, err)
+			}
+			row.Status = "removed"
+			rows = append(rows, row)
+			removed = append(removed, line)
 		}
 		return nil
 	}
@@ -374,48 +452,24 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 	return rows, err
 }
 
-// Delivery is one piece expected in one harness file.
-type Delivery struct {
-	Harness   harness.Info
-	Label     string
-	BlockID   string
-	Import    bool   // the harness imports a file; otherwise it holds a block
-	PointerAt string // the file an import points at
-	BlockText string // what the block holds
-}
-
-// Expected says what an install would leave on disk, and writes nothing: the
-// files it keeps and, for each harness, the pieces its file should carry.
-// doctor compares this with what is there.
-func Expected(o Options) ([]Delivery, []File, error) {
-	needs, files, _, err := desired(o)
-	if err != nil {
-		return nil, nil, err
-	}
-	var out []Delivery
-	for _, h := range o.Harnesses {
-		for _, n := range needs {
-			out = append(out, Delivery{Harness: h, Label: n.it.label, BlockID: n.blockID(h),
-				Import: h.Strategy == "import", PointerAt: n.pointerAt, BlockText: n.blockText})
-		}
-	}
-	return out, files, nil
-}
-
-// Recorded says whether the installer added the piece to the harness, from the
-// record both installers share.
-func Recorded(stateDir string, d Delivery) (bool, error) {
+// Recorded says whether the installer connected the harness, from the record.
+func Recorded(stateDir string, h harness.Info) (bool, error) {
 	rec, err := readRecord(stateDir)
-	return rec[recordLine(d.Harness.ID, d.BlockID)], err
+	return rec[recordLine(h.ID, BlockID)], err
 }
 
-// HasRecord is true when the installer has added anything to any harness.
+// HasRecord is true when the installer has connected any harness.
 func HasRecord(stateDir string) (bool, error) {
 	rec, err := readRecord(stateDir)
 	for l := range rec {
-		if strings.Contains(l, " kit ") {
+		if strings.HasSuffix(l, " kit "+BlockID) {
 			return true, err
 		}
 	}
 	return false, err
 }
+
+// OldBlockIDs are the managed blocks of the earlier model, three entries per
+// harness. They are not removed by the installer: doctor names them and the
+// operator removes them.
+var OldBlockIDs = []string{"keel-core-rules", "keel-persona-copy", "keel-ledger-copy"}

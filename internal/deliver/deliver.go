@@ -167,15 +167,20 @@ func InspectBlock(file, id, content string) (BlockStatus, error) {
 // ImportLine is the "@path" line for a source. On POSIX a path under home is
 // written with "~", as the kit does; on Windows the absolute path is written.
 func ImportLine(source, home string, windows bool) string {
-	p := source
+	return "@" + Tilde(source, home, windows)
+}
+
+// Tilde writes a path under home with "~", as the kit does; on Windows it keeps
+// the absolute path, because "~" is not expanded there by the file system.
+func Tilde(p, home string, windows bool) string {
 	if !windows && home != "" {
 		if p == home {
-			p = "~"
+			return "~"
 		} else if strings.HasPrefix(p, home+"/") {
-			p = "~" + p[len(home):]
+			return "~" + p[len(home):]
 		}
 	}
-	return "@" + p
+	return p
 }
 
 func hasLine(text, line string) bool {
@@ -279,6 +284,16 @@ func resolves(line, source, home string) bool {
 // file, with the one blank line the installer put beside it, and writes nothing
 // when there is none. It reports whether the file was written.
 func RemoveImport(file, source, home string) (bool, error) {
+	return removeFirstLine(file, func(l string) bool { return resolves(l, source, home) })
+}
+
+// RemoveLine takes the first line equal to line (ignoring surrounding space) out
+// of the file, as RemoveImport does.
+func RemoveLine(file, line string) (bool, error) {
+	return removeFirstLine(file, func(l string) bool { return strings.TrimSpace(l) == line })
+}
+
+func removeFirstLine(file string, match func(string) bool) (bool, error) {
 	real, existing, mode, exists, err := readTarget(file)
 	if err != nil || !exists {
 		return false, err
@@ -289,7 +304,7 @@ func RemoveImport(file, source, home string) (bool, error) {
 	}
 	i := -1
 	for k, l := range lines {
-		if resolves(l, source, home) {
+		if match(l) {
 			i = k
 			break
 		}

@@ -53,6 +53,10 @@ harnesses, in one backup operation (keel restore latest undoes it); --dry-run ch
 uninstall removes only what install recorded; the live persona and ledger are never removed.
 `
 
+// systemEnv is the machine the commands look at; tests replace it so that none
+// of them reads the real one.
+var systemEnv = harness.System
+
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 type multi []string
@@ -81,17 +85,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	switch args[0] {
 	case "doctor":
-		return runDoctor(args[1:], stdout, stderr, harness.System)
+		return runDoctor(args[1:], stdout, stderr, systemEnv)
 	case "plan":
 		return runPlan(args[1:], stdout, stderr)
 	case "tui":
 		return runTUI(args[1:], stdout, stderr)
 	case "install":
-		return runInstall(args[1:], stdout, stderr, harness.System)
+		return runInstall(args[1:], stdout, stderr, systemEnv)
 	case "uninstall":
-		return runUninstall(args[1:], stdout, stderr, harness.System)
+		return runUninstall(args[1:], stdout, stderr, systemEnv)
 	case "harnesses":
-		return runHarnesses(args[1:], stdout, stderr, harness.System)
+		return runHarnesses(args[1:], stdout, stderr, systemEnv)
 	case "restore":
 		return runRestore(args[1:], stdout, stderr)
 	case "-h", "--help", "help":

@@ -97,3 +97,15 @@ func TestDefaultPathsUnderHome(t *testing.T) {
 		t.Errorf("%+v", i)
 	}
 }
+
+func TestEveryHarnessIsConnectedTheWayItCan(t *testing.T) {
+	want := map[string]string{"claude-code": "import", "antigravity": "link", "opencode": "json", "codex": "block", "pi": "block"}
+	for _, i := range Detect(env(nil, nil)) {
+		if i.Strategy != want[i.ID] {
+			t.Errorf("%s: %q, want %q", i.ID, i.Strategy, want[i.ID])
+		}
+		if (i.Strategy == "json") != (i.Config != "") {
+			t.Errorf("%s: a JSON-connected harness names its config, and only it: %q", i.ID, i.Config)
+		}
+	}
+}

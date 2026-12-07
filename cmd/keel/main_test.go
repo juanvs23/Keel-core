@@ -17,6 +17,13 @@ var repo = filepath.Join("..", "..")
 
 func exec(t *testing.T, args ...string) (code int, out, errOut string) {
 	t.Helper()
+	// An empty machine: no test through run() may read the real one.
+	saved := systemEnv
+	systemEnv = func() (harness.Env, error) {
+		return harness.Env{Home: t.TempDir(), Getenv: func(string) string { return "" },
+			LookPath: func(string) (string, error) { return "", os.ErrNotExist }, IsDir: func(string) bool { return false }}, nil
+	}
+	defer func() { systemEnv = saved }()
 	var o, e bytes.Buffer
 	code = run(args, &o, &e)
 	return code, o.String(), e.String()
@@ -206,7 +213,7 @@ func TestInstallEndToEndThenRestore(t *testing.T) {
 	}
 	claude := filepath.Join(home, ".claude", "CLAUDE.md")
 	b, _ := os.ReadFile(claude)
-	if !strings.Contains(string(b), "@"+filepath.Join(state, "copies", "core-rules.md")) {
+	if !strings.Contains(string(b), "@~/.config/keel-core/keel-core.md") {
 		t.Fatalf("no core import: %s", b)
 	}
 	if !strings.Contains(o.String(), "claude-code") || strings.Contains(o.String(), "codex ") {
@@ -287,14 +294,14 @@ func TestDoctorDiagnosesAnInstallation(t *testing.T) {
 	if code, out := doc(); code != exitOK || !strings.Contains(out, "no findings") {
 		t.Fatalf("a fresh install is healthy: %d %s", code, out)
 	}
-	if err := os.WriteFile(filepath.Join(state, "copies", "core-rules.md"), []byte("hand edited"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "live", "keel-core.md"), []byte("hand edited"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, out := doc(); code != exitOK || !strings.Contains(out, "copy-stale") || !strings.Contains(out, "remedy (command): keel install") {
+	if code, out := doc(); code != exitOK || !strings.Contains(out, "hub-stale") || !strings.Contains(out, "remedy (command): keel install") {
 		t.Fatalf("%d %s", code, out)
 	}
-	os.Remove(filepath.Join(state, "copies", "core-rules.md"))
-	if code, out := doc(); code != exitFailed || !strings.Contains(out, "import-broken") {
+	os.Remove(filepath.Join(home, "live", "keel-core.md"))
+	if code, out := doc(); code != exitFailed || !strings.Contains(out, "hub-missing") {
 		t.Fatalf("a broken import blocks: %d %s", code, out)
 	}
 }
@@ -315,7 +322,7 @@ func TestDoctorFixRepairsWithABackupAndDoesNothingWhenHealthy(t *testing.T) {
 		t.Fatalf("a healthy installation must not be touched: %d %s (backups %d -> %d)", code, o.String(), n, count())
 	}
 
-	core := filepath.Join(state, "copies", "core-rules.md")
+	core := filepath.Join(home, "live", "keel-core.md")
 	os.Remove(core) // a blocking finding: the import points at nothing
 	o.Reset()
 	if code := runDoctor(base, &o, &e, sys); code != exitOK || !strings.Contains(o.String(), "ran: keel install") || !strings.Contains(o.String(), "no findings") {
@@ -384,7 +391,7 @@ func TestDoctorFixAsksFirstAndWithoutATerminalRefusesWithoutYes(t *testing.T) {
 	live := filepath.Join(home, "live")
 	var o, e bytes.Buffer
 	runInstall([]string{"--root", repo, "--state-dir", state, "--live-dir", live}, &o, &e, sys)
-	core := filepath.Join(state, "copies", "core-rules.md")
+	core := filepath.Join(home, "live", "keel-core.md")
 	os.Remove(core)
 	o.Reset()
 	code := runDoctor([]string{"--root", repo, "--state-dir", state, "--live-dir", live, "--fix"}, &o, &e, sys)
