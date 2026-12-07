@@ -165,8 +165,17 @@ func Installation(o install.Options) ([]Finding, error) {
 				present, err = deliver.HasImport(d.Target, d.Value)
 				current = true
 			case "json":
-				present, err = deliver.HasInList(d.Target, "instructions", d.Value)
 				current = true
+				for i, e := range d.Entries {
+					var in bool
+					if in, err = deliver.HasInList(d.Target, "instructions", e); err != nil {
+						break
+					}
+					if i == 0 {
+						present = in
+					}
+					current = current && in
+				}
 			case "block":
 				var st deliver.BlockStatus
 				st, err = deliver.InspectBlock(d.Target, install.BlockID, d.Flat)

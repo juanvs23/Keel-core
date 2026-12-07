@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 - OpenCode does not follow includes: found by running the real program
+- Method: the real OpenCode 2.4.5 (installed from npm, `@opencode/cli`, the package its current documentation names) in a throwaway container, with a fake model endpoint that records every request it receives, so no account is needed. `opencode debug paths` confirmed its config directory is the one the installer uses, and `opencode debug config` showed it reads the `instructions` entry the installer writes
+- Finding: the request carried the core (the hub is loaded) and the literal text `@persona/PERSONA.md`, but not the persona. OpenCode loads the files its `instructions` list names and does not expand the `@` lines inside them, so with a single entry the persona and the ledger never reached OpenCode. The documentation does not say that includes are followed, and the file-level tests could not see it
+- Fix: the OpenCode config now lists the hub and each complement as entries. Consequence, said plainly: adding a complement changes OpenCode's config (it does not change the files of Claude Code or Antigravity, which follow includes); the live files are still read each session, so they stay fresh. Uninstall removes every entry under the config directory and keeps the operator's own. The test that said a complement changes no harness file was wrong for OpenCode and now says which harnesses it holds for. 4 of 4 mutations of the new code are detected
+- Not yet re-run against the real OpenCode after the fix (next step: the bench image with OpenCode, and a check that the persona now arrives); Claude Code, Codex, Pi and Antigravity are not yet checked against the real programs
+
 ## 2026-12-07 - A clean-machine bench in Docker
 - `tools/test-clean-env.sh`, `tools/docker/Dockerfile`, `tools/docker/scenario.sh`, `.dockerignore`: Debian slim with an ordinary user, no agent CLI and no Node; the binary is built without CGO in a Go image; the repository goes in read-only at `/opt/keel-core`; the scenario runs with `--network none`. 43 checks in seven scenarios (see docs/cli-contract.md). About 30 seconds once the base images are pulled
 - The first run had 3 failures, all in the script and none in the installer: its helper added `--root` to `harnesses` and `restore`, which do not take it

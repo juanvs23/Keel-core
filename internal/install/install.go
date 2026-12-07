@@ -126,14 +126,19 @@ type Wanted struct {
 	Files      []File
 	LiveRows   []Row
 	Deliveries []Delivery
+	// Complements are the live files of the connected complements, written as
+	// the harness config should name them.
+	Complements []string
 }
 
 // Delivery is the connection of one harness.
 type Delivery struct {
 	Harness harness.Info
 	Target  string // the file that changes: the rules file, or the JSON config
-	Value   string // the line or the list entry; empty for a block
+	Value   string // the line, or the first list entry; empty for a block
 	Flat    string // what a block holds
+	// Entries: json only, every list entry, the hub first and then each complement.
+	Entries []string
 }
 
 func isWindows() bool { return runtime.GOOS == "windows" }
@@ -196,6 +201,7 @@ func Expected(o Options) (Wanted, error) {
 			w.LiveRows = append(w.LiveRows, Row{"live", comp.label, "present", live})
 		}
 		lines = append(lines, "@"+comp.rel)
+		w.Complements = append(w.Complements, deliver.Tilde(live, o.Home, isWindows()))
 		flat += fmt.Sprintf("\n\n## %s\n> Copy of the live file %s, refreshed by the Keel-core installer. Write every change to the live file, never to this block.\n\n%s",
 			comp.label, live, strings.TrimSpace(text))
 	}
@@ -213,7 +219,11 @@ func Expected(o Options) (Wanted, error) {
 		case "link":
 			d.Value = "@[" + label + "](" + deliver.Tilde(w.HubPath, o.Home, isWindows()) + ")"
 		case "json":
+			// OpenCode loads the files its list names and follows no includes
+			// (checked against the real program): the hub and every complement are
+			// entries of their own.
 			d.Value = deliver.Tilde(w.HubPath, o.Home, isWindows())
+			d.Entries = append([]string{d.Value}, w.Complements...)
 		case "block":
 			d.Flat = w.Flat
 		default:
@@ -347,14 +357,23 @@ func (o Options) connect(d Delivery, w Wanted) (Row, error) {
 			}
 		}
 	case "json":
-		has, err := deliver.HasInList(d.Target, "instructions", d.Value)
-		if err != nil {
-			return fail(err)
-		}
-		row.Status = status(has, true)
-		if !has && !o.DryRun {
-			if _, err := deliver.AddToList(d.Target, "instructions", d.Value); err != nil {
+		hub, all := false, true
+		for i, e := range d.Entries {
+			in, err := deliver.HasInList(d.Target, "instructions", e)
+			if err != nil {
 				return fail(err)
+			}
+			if i == 0 {
+				hub = in
+			}
+			all = all && in
+		}
+		row.Status = status(hub, all)
+		if !all && !o.DryRun {
+			for _, e := range d.Entries {
+				if _, err := deliver.AddToList(d.Target, "instructions", e); err != nil {
+					return fail(err)
+				}
 			}
 		}
 	case "block":
@@ -426,7 +445,10 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 			case "link":
 				_, err = deliver.RemoveLine(d.Target, d.Value)
 			case "json":
-				_, err = deliver.RemoveFromList(d.Target, "instructions", d.Value)
+				// every entry under the config directory: the hub and its complements
+				_, err = deliver.RemoveMatching(d.Target, "instructions", func(e string) bool {
+					return underDir(expandHome(e, o.Home), o.LiveDir)
+				})
 			case "block":
 				_, err = deliver.RemoveBlock(d.Target, BlockID)
 			}
@@ -473,3 +495,15 @@ func HasRecord(stateDir string) (bool, error) {
 // harness. They are not removed by the installer: doctor names them and the
 // operator removes them.
 var OldBlockIDs = []string{"keel-core-rules", "keel-persona-copy", "keel-ledger-copy"}
+
+func expandHome(p, home string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		return filepath.Join(home, p[1:])
+	}
+	return p
+}
+
+func underDir(p, dir string) bool {
+	p, dir = filepath.Clean(p), filepath.Clean(dir)
+	return p == dir || strings.HasPrefix(p, dir+string(filepath.Separator))
+}
