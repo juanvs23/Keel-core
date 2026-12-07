@@ -110,8 +110,14 @@ func TestOneHubAndOneConnectionPerHarness(t *testing.T) {
 	if got := read(t, f.file("claude-code")); got != "mine\n\n@~/.config/keel-core/keel-core.md\n" && !strings.Contains(got, "@"+f.o.HubPath()) {
 		t.Fatalf("claude:\n%s", got)
 	}
-	if got := read(t, f.file("antigravity")); !strings.Contains(got, "@[keel-core](") || !strings.HasPrefix(got, "agy mine\n") {
-		t.Fatalf("antigravity:\n%s", got)
+	agy := read(t, f.file("antigravity"))
+	for _, l := range []string{"@[keel-core](~/.config/keel-core/keel-core.md)", "@[persona](~/.config/keel-core/persona/PERSONA.md)", "@[ledger](~/.config/keel-core/live/FEEDBACK-LEDGER.md)"} {
+		if !strings.Contains(agy, l) {
+			t.Fatalf("Antigravity must link %s itself:\n%s", l, agy)
+		}
+	}
+	if !strings.HasPrefix(agy, "agy mine\n") {
+		t.Fatalf("the operator's text must stay first:\n%s", agy)
 	}
 	oc := read(t, f.file("opencode"))
 	for _, e := range []string{"~/.config/keel-core/persona/PERSONA.md", "~/.config/keel-core/live/FEEDBACK-LEDGER.md"} {
@@ -126,9 +132,12 @@ func TestOneHubAndOneConnectionPerHarness(t *testing.T) {
 	if !strings.Contains(codex, "governance-kit:keel-core:begin") || !strings.Contains(codex, "# Persona template") || !strings.Contains(codex, "# Ledger template") {
 		t.Fatalf("codex must hold the hub with the complements inlined:\n%s", codex)
 	}
-	for _, id := range []string{"claude-code", "antigravity", "opencode"} {
+	if strings.Contains(read(t, f.file("claude-code")), "Persona template") {
+		t.Error("Claude Code must not carry a complement: it reads them through the hub")
+	}
+	for _, id := range []string{"antigravity", "opencode"} {
 		if strings.Contains(read(t, f.file(id)), "Persona template") {
-			t.Errorf("%s must not carry a complement: it reads them through the hub", id)
+			t.Errorf("%s lists the files; it must not carry a copy", id)
 		}
 	}
 }
@@ -151,11 +160,11 @@ func TestSecondRunChangesNothing(t *testing.T) {
 	}
 }
 
-func TestAddingAComplementChangesTheHubAndNoHarnessThatFollowsIncludes(t *testing.T) {
+func TestAddingAComplementChangesTheHubAndOnlyTheHarnessThatFollowsNestedIncludesStaysUntouched(t *testing.T) {
 	f := setup(t)
 	f.o.Components = []manifest.Component{comp("core-rules", "core", "CORE_RULES.md"), comp("feedback-ledger", "ledger", "live/L.md")}
 	Run(f.o, f.store)
-	importers := f.snapshot("claude-code", "antigravity")
+	importers := f.snapshot("claude-code")
 	if strings.Contains(read(t, f.o.HubPath()), "PERSONA.md") {
 		t.Fatal("no persona yet")
 	}
@@ -167,15 +176,20 @@ func TestAddingAComplementChangesTheHubAndNoHarnessThatFollowsIncludes(t *testin
 	if !strings.Contains(read(t, f.o.HubPath()), "@persona/PERSONA.md") {
 		t.Fatal("the hub must connect the new complement")
 	}
-	if f.snapshot("claude-code", "antigravity") != importers {
-		t.Fatal("a complement added later must not change any harness file that follows includes")
+	if f.snapshot("claude-code") != importers {
+		t.Fatal("a complement added later must not change the file of a harness that follows nested includes")
 	}
 	s := statuses(rows)
-	if s["claude-code/keel-core"] != "present" || s["antigravity/keel-core"] != "present" {
-		t.Fatalf("the harnesses that follow includes are untouched: %v", s)
+	if s["claude-code/keel-core"] != "present" {
+		t.Fatalf("Claude Code follows nested includes and is untouched: %v", s)
 	}
-	if s["codex/keel-core"] != "updated" || s["opencode/keel-core"] != "updated" {
-		t.Fatalf("the harnesses that hold a copy or list files are updated: %v", s)
+	for _, id := range []string{"codex", "opencode", "antigravity"} {
+		if s[id+"/keel-core"] != "updated" {
+			t.Fatalf("%s follows no nested include, so it is updated: %v", id, s)
+		}
+	}
+	if !strings.Contains(read(t, f.file("antigravity")), "@[persona](") {
+		t.Fatal("Antigravity must link the new complement itself")
 	}
 	if !strings.Contains(read(t, f.file("opencode")), "PERSONA.md") {
 		t.Fatal("OpenCode follows no includes, so it must list the new complement itself")

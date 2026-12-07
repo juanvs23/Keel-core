@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 - Antigravity CLI in the bench, and the same defect as OpenCode
+- The real Antigravity CLI 1.5.25, installed with Google's script (`curl -fsSL https://antigravity.google/cli/install.sh | bash` in its README). The script was downloaded and read first: it asks a Google server for a manifest, downloads the binary and checks its sha512 against that manifest (integrity of the transfer; the manifest comes from the same origin), copies it to `~/.local/bin` and runs `agy install`, which appends to `.bashrc` and `.profile`. The Dockerfile pins the script by sha256, so a changed script fails the build until someone reads it. The script rejects `--skip-aliases` and `--skip-path`, which the documentation lists
+- Run against the fake endpoint in Gemini API-key mode (the documented `modelProvider` setting, `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL`), which now speaks `:streamGenerateContent?alt=sse`. First result: the core arrived and the persona and the ledger did not. Antigravity expands the `@[label](path)` link but not the `@` lines inside the linked file, the same defect OpenCode had, and the specification's "verified" mark covered only the link syntax. The installer now writes one link for the hub and one for each complement. With that, all three arrive; a control with only the hub linked reproduces the defect
+- Consequence: only Claude Code follows nested includes. Four of the five harnesses need the complements delivered by the installer one way or another (a copy in a block for Codex and Pi, a list entry for OpenCode, a link for Antigravity), so a complement added later changes four harness files and the hub, not one. The documentation said otherwise and has been corrected
+- Uninstall removes every link to a file under the config directory and keeps the operator's own text. 3 of 3 mutations of the new code are detected, and the base bench (43) and the harness bench (32) pass
+- All five real harnesses are now in the bench
+
 ## 2026-12-07 - Pi in the bench
 - The real Pi 1.8.0 (npm `@earendil-works/pi-coding-agent`, installed with `--ignore-scripts` as its README says; Node 22.19 or newer) runs `pi -p` against the fake endpoint through a `models.json` provider with `api: "openai-completions"`. Core, persona and ledger (inlined in the block) and the operator's AGENTS.md text arrive; the staleness of the copy is the same as Codex's. 25 checks in the harness bench. The version the specification mentions (1.6.0) is older than this one; the bench pins nothing and says the version it ran
 

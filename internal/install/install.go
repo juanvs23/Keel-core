@@ -126,10 +126,13 @@ type Wanted struct {
 	Files      []File
 	LiveRows   []Row
 	Deliveries []Delivery
-	// Complements are the live files of the connected complements, written as
-	// the harness config should name them.
-	Complements []string
+	// Complements are the live files of the connected complements, with the
+	// path written as a harness config should name it.
+	Complements []Entry
 }
+
+// Entry is a connected file: its label and its path, "~"-relative where it can be.
+type Entry struct{ Label, Path string }
 
 // Delivery is the connection of one harness.
 type Delivery struct {
@@ -137,11 +140,15 @@ type Delivery struct {
 	Target  string // the file that changes: the rules file, or the JSON config
 	Value   string // the line, or the first list entry; empty for a block
 	Flat    string // what a block holds
-	// Entries: json only, every list entry, the hub first and then each complement.
+	// Entries: json and link, everything the harness must list or link, the hub
+	// first and then each complement. A harness that follows no nested include
+	// gets each file as an entry of its own.
 	Entries []string
 }
 
 func isWindows() bool { return runtime.GOOS == "windows" }
+
+func link(label, path string) string { return "@[" + label + "](" + path + ")" }
 
 // target is the file a harness's connection lives in.
 func target(h harness.Info) string {
@@ -201,7 +208,7 @@ func Expected(o Options) (Wanted, error) {
 			w.LiveRows = append(w.LiveRows, Row{"live", comp.label, "present", live})
 		}
 		lines = append(lines, "@"+comp.rel)
-		w.Complements = append(w.Complements, deliver.Tilde(live, o.Home, isWindows()))
+		w.Complements = append(w.Complements, Entry{comp.label, deliver.Tilde(live, o.Home, isWindows())})
 		flat += fmt.Sprintf("\n\n## %s\n> Copy of the live file %s, refreshed by the Keel-core installer. Write every change to the live file, never to this block.\n\n%s",
 			comp.label, live, strings.TrimSpace(text))
 	}
@@ -217,13 +224,24 @@ func Expected(o Options) (Wanted, error) {
 		case "import":
 			d.Value = deliver.ImportLine(w.HubPath, o.Home, isWindows())
 		case "link":
-			d.Value = "@[" + label + "](" + deliver.Tilde(w.HubPath, o.Home, isWindows()) + ")"
+			// Antigravity expands an "@[label](path)" link but not the "@" lines
+			// inside the file it links (checked against the real program): the hub
+			// and every complement are links of their own.
+			hub := deliver.Tilde(w.HubPath, o.Home, isWindows())
+			d.Value = link(label, hub)
+			d.Entries = []string{d.Value}
+			for _, c := range w.Complements {
+				d.Entries = append(d.Entries, link(c.Label, c.Path))
+			}
 		case "json":
 			// OpenCode loads the files its list names and follows no includes
 			// (checked against the real program): the hub and every complement are
 			// entries of their own.
 			d.Value = deliver.Tilde(w.HubPath, o.Home, isWindows())
-			d.Entries = append([]string{d.Value}, w.Complements...)
+			d.Entries = []string{d.Value}
+			for _, c := range w.Complements {
+				d.Entries = append(d.Entries, c.Path)
+			}
 		case "block":
 			d.Flat = w.Flat
 		default:
@@ -338,15 +356,9 @@ func (o Options) connect(d Delivery, w Wanted) (Row, error) {
 	fail := func(err error) (Row, error) { row.Status = "failed"; return row, err }
 
 	switch d.Harness.Strategy {
-	case "import", "link":
-		var has bool
-		var err error
-		if d.Harness.Strategy == "import" {
-			// by what it points at, not by how the path is spelled
-			has, err = deliver.HasImportOf(d.Target, w.HubPath, o.Home)
-		} else {
-			has, err = deliver.HasImport(d.Target, d.Value)
-		}
+	case "import":
+		// by what it points at, not by how the path is spelled
+		has, err := deliver.HasImportOf(d.Target, w.HubPath, o.Home)
 		if err != nil {
 			return fail(err)
 		}
@@ -354,6 +366,26 @@ func (o Options) connect(d Delivery, w Wanted) (Row, error) {
 		if !has && !o.DryRun {
 			if _, err := deliver.ApplyImport(d.Target, d.Value); err != nil {
 				return fail(err)
+			}
+		}
+	case "link":
+		hub, all := false, true
+		for i, e := range d.Entries {
+			in, err := deliver.HasImport(d.Target, e)
+			if err != nil {
+				return fail(err)
+			}
+			if i == 0 {
+				hub = in
+			}
+			all = all && in
+		}
+		row.Status = status(hub, all)
+		if !all && !o.DryRun {
+			for _, e := range d.Entries {
+				if _, err := deliver.ApplyImport(d.Target, e); err != nil {
+					return fail(err)
+				}
 			}
 		}
 	case "json":
@@ -408,10 +440,6 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 		switch h.Strategy {
 		case "import":
 			d.Value = deliver.ImportLine(hub, o.Home, isWindows())
-		case "link":
-			d.Value = "@[" + label + "](" + deliver.Tilde(hub, o.Home, isWindows()) + ")"
-		case "json":
-			d.Value = deliver.Tilde(hub, o.Home, isWindows())
 		}
 		ds = append(ds, d)
 	}
@@ -443,7 +471,11 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 			case "import":
 				_, err = deliver.RemoveImport(d.Target, hub, o.Home)
 			case "link":
-				_, err = deliver.RemoveLine(d.Target, d.Value)
+				// every link to a file under the config directory
+				_, err = deliver.RemoveLines(d.Target, func(l string) bool {
+					p, ok := deliver.LinkTarget(l)
+					return ok && underDir(expandHome(p, o.Home), o.LiveDir)
+				})
 			case "json":
 				// every entry under the config directory: the hub and its complements
 				_, err = deliver.RemoveMatching(d.Target, "instructions", func(e string) bool {

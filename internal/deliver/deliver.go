@@ -366,3 +366,30 @@ func ImportTargets(file, home string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// RemoveLines takes out every line for which match is true, each with the one
+// blank line beside it, as RemoveLine does. It reports whether the file was written.
+func RemoveLines(file string, match func(string) bool) (bool, error) {
+	any := false
+	for {
+		changed, err := removeFirstLine(file, match)
+		if err != nil || !changed {
+			return any, err
+		}
+		any = true
+	}
+}
+
+// LinkTarget returns the path of an "@[label](path)" line, and whether the line
+// is one.
+func LinkTarget(line string) (string, bool) {
+	line = strings.TrimSpace(line)
+	if !strings.HasPrefix(line, "@[") || !strings.HasSuffix(line, ")") {
+		return "", false
+	}
+	i := strings.Index(line, "](")
+	if i < 0 {
+		return "", false
+	}
+	return line[i+2 : len(line)-1], true
+}
