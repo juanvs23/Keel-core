@@ -111,6 +111,14 @@ type need struct {
 	blockText string // text a harness without imports receives
 }
 
+// File is a file the installer keeps: an installed copy or pointer, or a live
+// file created from its template.
+type File struct {
+	Path string
+	Data []byte
+	Live bool // a live file: created when missing, never overwritten
+}
+
 func readIfExists(p string) (string, bool, error) {
 	b, err := os.ReadFile(p)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -119,59 +127,71 @@ func readIfExists(p string) (string, bool, error) {
 	return string(b), err == nil, err
 }
 
-// Run installs. In a dry run it writes nothing and says what it would do.
-func Run(o Options, store backup.Store) ([]Row, error) {
+// desired works out what an install would leave on disk, and writes nothing.
+// Run writes it; doctor compares it with what is there.
+func desired(o Options) (needs []need, files []File, rows []Row, err error) {
 	copies := filepath.Join(o.StateDir, "copies")
-	var needs []need
-	var rows []Row
 	for _, c := range sortByKind(o.Components) {
 		it, ok := kinds[c.Kind]
 		if !ok || len(c.Sources) == 0 {
 			continue // a kind the always-on set does not deliver
 		}
-		src := filepath.Join(o.Root, filepath.FromSlash(c.Sources[0]))
-		srcText, err := os.ReadFile(src)
+		srcText, err := os.ReadFile(filepath.Join(o.Root, filepath.FromSlash(c.Sources[0])))
 		if err != nil {
-			return rows, fmt.Errorf("%s: cannot read its source %s: %w", c.ID, c.Sources[0], err)
+			return nil, nil, rows, fmt.Errorf("%s: cannot read its source %s: %w", c.ID, c.Sources[0], err)
 		}
 		n := need{it: it}
 		if it.live == "" {
 			// The core: an installed copy, so editing the repository changes nothing a harness loads.
 			n.pointerAt = filepath.Join(copies, it.copy)
 			n.blockText = string(srcText)
-			if err := o.write(filepath.Join(copies, it.copy), srcText); err != nil {
-				return rows, err
-			}
+			files = append(files, File{Path: n.pointerAt, Data: srcText})
 		} else {
 			live := filepath.Join(o.LiveDir, it.live)
 			text, exists, err := readIfExists(live)
 			if err != nil {
-				return rows, err
+				return nil, nil, rows, err
 			}
 			if !exists {
 				text = string(srcText)
-				if !o.DryRun {
-					if err := os.MkdirAll(filepath.Dir(live), 0o755); err != nil {
-						return rows, err
-					}
-					if err := backup.WriteFileAtomic(live, srcText, 0o644); err != nil {
-						return rows, err
-					}
-				}
+				files = append(files, File{Path: live, Data: srcText, Live: true})
 				rows = append(rows, Row{"live", it.label, map[bool]string{true: "would-add", false: "added"}[o.DryRun], live + ", from " + c.Sources[0]})
 			} else {
 				rows = append(rows, Row{"live", it.label, "present", live})
 			}
 			n.pointerAt = filepath.Join(copies, it.pointer)
 			n.blockText = copyText(live, text)
-			if err := o.write(filepath.Join(copies, it.copy), []byte(n.blockText)); err != nil {
-				return rows, err
-			}
-			if err := o.write(n.pointerAt, []byte(pointerText(live))); err != nil {
-				return rows, err
-			}
+			files = append(files,
+				File{Path: filepath.Join(copies, it.copy), Data: []byte(n.blockText)},
+				File{Path: n.pointerAt, Data: []byte(pointerText(live))})
 		}
 		needs = append(needs, n)
+	}
+	return needs, files, rows, nil
+}
+
+// Run installs. In a dry run it writes nothing and says what it would do.
+func Run(o Options, store backup.Store) ([]Row, error) {
+	needs, files, rows, err := desired(o)
+	if err != nil {
+		return rows, err
+	}
+	for _, f := range files {
+		if o.DryRun {
+			continue
+		}
+		if f.Live {
+			if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
+				return rows, err
+			}
+			if err := backup.WriteFileAtomic(f.Path, f.Data, 0o644); err != nil {
+				return rows, err
+			}
+			continue
+		}
+		if err := o.write(f.Path, f.Data); err != nil {
+			return rows, err
+		}
 	}
 
 	// Every harness file goes into one backup operation.
@@ -199,7 +219,6 @@ func Run(o Options, store backup.Store) ([]Row, error) {
 		}
 		return nil
 	}
-	var err error
 	if o.DryRun || len(paths) == 0 {
 		err = deliver1()
 	} else {
@@ -353,4 +372,50 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 		err = changeRecord(o.StateDir, nil, removed)
 	}
 	return rows, err
+}
+
+// Delivery is one piece expected in one harness file.
+type Delivery struct {
+	Harness   harness.Info
+	Label     string
+	BlockID   string
+	Import    bool   // the harness imports a file; otherwise it holds a block
+	PointerAt string // the file an import points at
+	BlockText string // what the block holds
+}
+
+// Expected says what an install would leave on disk, and writes nothing: the
+// files it keeps and, for each harness, the pieces its file should carry.
+// doctor compares this with what is there.
+func Expected(o Options) ([]Delivery, []File, error) {
+	needs, files, _, err := desired(o)
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []Delivery
+	for _, h := range o.Harnesses {
+		for _, n := range needs {
+			out = append(out, Delivery{Harness: h, Label: n.it.label, BlockID: n.blockID(h),
+				Import: h.Strategy == "import", PointerAt: n.pointerAt, BlockText: n.blockText})
+		}
+	}
+	return out, files, nil
+}
+
+// Recorded says whether the installer added the piece to the harness, from the
+// record both installers share.
+func Recorded(stateDir string, d Delivery) (bool, error) {
+	rec, err := readRecord(stateDir)
+	return rec[recordLine(d.Harness.ID, d.BlockID)], err
+}
+
+// HasRecord is true when the installer has added anything to any harness.
+func HasRecord(stateDir string) (bool, error) {
+	rec, err := readRecord(stateDir)
+	for l := range rec {
+		if strings.Contains(l, " kit ") {
+			return true, err
+		}
+	}
+	return false, err
 }

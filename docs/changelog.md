@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 - `keel doctor` checks the installation (P2.10, partial)
+- internal/doctor `Installation`: compares what an install would leave with what is on disk. Blocking: `copy-missing`, `import-broken`, `installation-unreadable`. Warning: `copy-stale`, `entry-stale`, `entry-missing`, `live-missing`, `duplicate-entry`, `legacy-rules` (the last two port the notes of the shell installer). It looks only when the record shows an install, and it writes nothing (a test compares every file before and after). Remedies are typed: `command` (`keel install`) or `manual`
+- To avoid two copies of the logic, `install.Run` was split into "work out what is wanted" and "write it"; `doctor` reuses the first. No test changed
+- On a home installed by the shell installer, `keel doctor` reports no findings
+- 7 of 7 mutations are detected, after three gaps in my first tests were closed: a stale or missing entry was masked because two harnesses shared one check name, the legacy block form was untested, and the "no record" test would have passed without its gate
+- Not done: the size limit of a harness file (limits unverified), `doctor --fix` (the `command` remedies are what it will run), skills, Context7, Engram, `update`
+
 ## 2026-12-07 - `keel uninstall`, and a defect in the backup ids
 - `keel uninstall`: removes what install recorded, sharing the shell installer's record file and harness names, so each can remove what the other installed. internal/deliver gained `RemoveBlock` and `RemoveImport`, checked against the shell's own removal on 14 cases (golden files from its helper). `kept` for anything the installer did not add. One backup operation, dry run, failure undoes everything
 - Verified across both installers on one HOME: shell install then shell uninstall as the reference; shell install then Go uninstall, Go install then shell uninstall, and Go then Go give the same harness files, copies and live files. The only difference is the record, where Go keeps the shell's skill and Engram lines because it does not own them
