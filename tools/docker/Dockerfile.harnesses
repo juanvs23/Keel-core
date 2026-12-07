@@ -4,23 +4,24 @@
 # network at run time: what a harness sends to its model is what it loaded.
 #
 #   bash tools/test-harnesses.sh
+#
+# Layer order matters for the disk: the heavy, stable installs come first and
+# what is edited often (the fake endpoint, the scenario) comes last. Editing the
+# scenario used to come before the installs, so every edit reinstalled five CLIs
+# (about 6 GB of build cache each time).
 
 FROM keel-clean-env:local
 USER root
 COPY --from=node:22-bookworm-slim /usr/local/ /usr/local/
-COPY tools/docker/mock.js /opt/mock/mock.js
-COPY tools/docker/scenario-harnesses.sh /usr/local/bin/scenario-harnesses.sh
-RUN chmod 0755 /usr/local/bin/scenario-harnesses.sh
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 
 # --- OpenCode (npm package named by its current documentation) ---
 RUN npm install -g @opencode/cli
-
 # --- Claude Code (npm package named by its current documentation) ---
 RUN npm install -g @anthropic-ai/claude-code
-
 # --- Codex (npm package named by its README) ---
 RUN npm install -g @openai/codex
-
 # --- Pi (npm package and flag named by its README) ---
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
@@ -28,19 +29,23 @@ RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 # The script was read before it was pinned (it asks a Google server for a
 # manifest, downloads the binary, checks its sha512 against that manifest, copies
 # it to ~/.local/bin and runs `agy install`). If Google changes it, this build
-# fails: read the new one before updating the hash. It needs curl.
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+# fails: read the new one before updating the hash.
 RUN curl -fsSL -o /tmp/agy-install.sh https://antigravity.google/cli/install.sh \
  && echo "62966c07365423bd4dc209355060744058fb30d60f5323e2d360e39de64e5042  /tmp/agy-install.sh" | sha256sum -c -
 ENV PATH=/home/keel/.local/bin:$PATH
-
-COPY tools/docker/warm-opencode.sh /usr/local/bin/warm-opencode.sh
-RUN chmod 0755 /usr/local/bin/warm-opencode.sh
-
 USER keel
 RUN bash /tmp/agy-install.sh >/dev/null 2>&1 && agy --version
+
+# --- What changes often goes last ---
+USER root
+# 0755, not 0644: --chmod also applies to the directory COPY creates, which then cannot be entered
+COPY --chmod=0755 tools/docker/mock.js /opt/mock/mock.js
+COPY --chmod=0755 tools/docker/warm-opencode.sh /usr/local/bin/warm-opencode.sh
+USER keel
 # OpenCode downloads its provider package on first use: do it now, so a run
 # with no network finds it in the cache.
 RUN /usr/local/bin/warm-opencode.sh
+USER root
+COPY --chmod=0755 tools/docker/scenario-harnesses.sh /usr/local/bin/scenario-harnesses.sh
+USER keel
 CMD ["/usr/local/bin/scenario-harnesses.sh"]
