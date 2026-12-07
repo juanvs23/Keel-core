@@ -1,0 +1,25 @@
+# The clean-machine image plus real agent harness CLIs, one per section. Node is
+# here only to install them; the installer itself does not need it. Each CLI
+# talks to a fake model endpoint (mock.js), so the bench needs no account and no
+# network at run time: what a harness sends to its model is what it loaded.
+#
+#   bash tools/test-harnesses.sh
+
+FROM keel-clean-env:local
+USER root
+COPY --from=node:22-bookworm-slim /usr/local/ /usr/local/
+COPY tools/docker/mock.js /opt/mock/mock.js
+COPY tools/docker/scenario-harnesses.sh /usr/local/bin/scenario-harnesses.sh
+RUN chmod 0755 /usr/local/bin/scenario-harnesses.sh
+
+# --- OpenCode (npm package named by its current documentation) ---
+RUN npm install -g @opencode/cli
+
+COPY tools/docker/warm-opencode.sh /usr/local/bin/warm-opencode.sh
+RUN chmod 0755 /usr/local/bin/warm-opencode.sh
+
+USER keel
+# OpenCode downloads its provider package on first use: do it now, so a run
+# with no network finds it in the cache.
+RUN /usr/local/bin/warm-opencode.sh
+CMD ["/usr/local/bin/scenario-harnesses.sh"]

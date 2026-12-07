@@ -185,7 +185,7 @@ Every skill the core has or plans. A skill marked `Implemented` exists on disk; 
 
 Work that needs no decision from the operator:
 
-1. **The bench with real harness CLIs.** Add the real CLIs to the image one at a time, starting with those installable without an account and having a command that shows the instructions they load; the others keep the file-level check, and the documentation says which.
+1. **The bench with real harness CLIs.** OpenCode is in (`tools/test-harnesses.sh`). Next, one at a time: Claude Code, Codex, Pi, Antigravity CLI. A CLI that cannot be pointed at a fake endpoint keeps the file-level check, and the documentation says which.
 2. **P2.16 - the rest of the Go installer.** Skills (a port of what `installer/install.sh` does, with its marker file), `update` (after `P2.5`), release checksums, and a run on macOS and Windows. Context7 and Engram wait for the decision below, because both download or execute something.
 3. **P2.10 - harness file size limits.** Verify the limits in each harness's documentation first (rule 2), then add the check.
 4. **Phase 4 hygiene** (`P4.1`, `P4.6`): a persona template in English, a glossary.
