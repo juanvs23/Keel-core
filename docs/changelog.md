@@ -272,5 +272,18 @@
 - Initial structure for 4 domains
 - Ecosystem: Keel-core → xms-keel (stable) / coltman-keel (modern)
 
+## 2026-11-02 - Backfill: the commits of the first day that had no entry (P4.4)
+Written on 2026-12-07 from `git show --stat` of each commit, so it records what each one changed and nothing about why beyond what its message says. The first two commits are the entries "Initialization" and "Documentation English" below.
+- 4a6c646 chore: rename to Keel-core, add Apache 2.0 license, define the xms-keel and coltman-keel ecosystem (covered by "Initialization")
+- ad95c12 feat(ai-governance): `skills/ai-governance/` gained `MANIFESTO.md`, `SKILL.md` and `development-rules.md` (234 lines), imported from dev-governance-kit
+- 82f7f6b feat(ai-governance): the persona template and five templates (changelog, e2e-evidence, project AGENTS, README, roadmap) under `skills/ai-governance/`, plus a second copy of `development-rules.md` under `templates/` (the duplicate that `P1.3` removed later)
+- 4e17f1c feat: `CORE.md` added as the main entry file (38 lines)
+- 95aff64 feat(core): `CORE_RULES.md` added with the global rules and the development gate (24 lines)
+- 065c954 chore: the persona template moved from `skills/ai-governance/persona/` to `persona/`, with no content change
+- 1d6adfc feat(core): `live/FEEDBACK-LEDGER.md` added for the cross-project memory of Profile A (33 lines)
+- f236ad7 docs: four example entries added to the feedback ledger
+- b63b76f feat(installer): `installer/install.sh` gained 24 lines for Engram, CodeGraph and Context7, and `installer/README.md` 14 (the installer was rewritten later; `P2.2` records what it does today)
+- 1eb4be3 docs: `docs/roadmap.md` updated with the status and the next actions of that day
+
 ## 2026-11-02 - Documentation English
 - Translated all documentation and artifacts to English
