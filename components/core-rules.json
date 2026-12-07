@@ -1,0 +1,9 @@
+{
+  "id": "core-rules",
+  "name": "Core rules",
+  "description": "The always-on core: ten rules every harness loads, and the gate that opens the rest on demand.",
+  "kind": "core",
+  "required": true,
+  "harnesses": ["claude-code", "codex", "opencode", "pi", "antigravity"],
+  "sources": ["CORE_RULES.md"]
+}

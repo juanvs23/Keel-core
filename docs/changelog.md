@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026-12-06 - The canonical command and the CI run the Go tests
+- tools/run-guards.sh: runs `go test ./... -count=1` before the Python guards; a missing Go fails the command with a message, it is never skipped. The CI change was approved by the operator (rule 8)
+- .github/workflows/guards.yml: a step installs Go with `actions/setup-go@v7`, reading the version from go.mod, before the existing steps; nothing else in the workflow changed
+- README.md: the Tests section says the script runs the Go tests first and lists Go among the requirements; docs/cli-contract.md no longer says the Go tests are outside the command
+- Not verified here: the workflow has not run on GitHub yet; it runs on the first push
+
+## 2026-12-06 - Skeleton of the Go installer (P2.16)
+- cmd/keel/, internal/manifest, internal/doctor, internal/plan, internal/tui, components/, go.mod: `keel doctor`, `keel plan` and `keel tui` over three manifests (`core-rules`, `ai-governance`, `companion-voice`). Bubble Tea v2.2.0 (the module charm.land/bubbletea/v2), whose API differs from v1 (`View()` returns `tea.View`, keys are `KeyPressMsg`); checked in the module's own source, because the documentation index mixed both
+- The TUI and `keel plan` give the same plan for the same choices, checked by a test and by driving the real binary through a pseudo-terminal. `doctor` against the repository is healthy; against a tree with the sources removed it exits 1 with a remedy per finding
+- Defect found and fixed while testing: the first check for a terminal accepted `/dev/null`, because it is a character device; it now uses a real terminal check, and a test fails against the old check
+- 26 Go tests (46 counting subtests). Six mutations of the code (directory accepted as a source, source check skipped, required components forgotten, a required component toggled off, unknown manifest fields accepted, the old terminal check) each fail a test. Two of the first mutations only failed to compile and were redone so that they measure the test
+- Cross-compiled without CGO for linux, darwin and windows on amd64 and arm64 (4.1 to 4.5 MB each); only built, not run, on macOS and Windows
+- Not done: `install`, `restore`, `update`, `doctor --fix`, harness detection, release checksums. `go test ./...` is not yet part of `tools/run-guards.sh` or the CI; changing the CI needs the operator's approval. docs/cli-contract.md has a "Skeleton status" section, docs/roadmap.md notes the skeleton in `P2.16`
+
+## 2026-12-06 - The installer runtime is Go (P2.5)
+- The operator decided that the installer is a Go binary with a Bubble Tea TUI, shipped as one release binary per platform. Measured on this machine, startup with the TUI loaded: Go 3 ms, Node with Clack 63 ms, Python with Textual 258 ms, Node with Ink 355 ms (a hello world, not a real application)
+- docs/roadmap.md: `P2.5` restated (runtime decided, consumption mechanism and the Node requirement of the pinned kit still open); new step `P2.16` (packaged installer in Go); `P2.9` now depends on `P2.10` and `P2.16`, so the installer and the diagnostics come before the harness integration
+- docs/cli-contract.md: status line and open decisions updated. The shell installer is still the only implementation; nothing in Go exists yet
+
+## 2026-12-06 - The CLI contract is written down and its steps are on the roadmap
+- docs/cli-contract.md: new, a draft. One entry point (`~/.config/keel-core/keel-core.md`) that every harness imports by its own mechanism, `doctor` with `--fix`, `restore`, components and presets, an update path, a memory model with tiers, and four agents (a companion with an editable voice, plus a searcher, an executor and an adversarial judge). Everything in it is a proposal; nothing in the installer implements it yet
+- docs/roadmap.md: steps `P2.9` to `P2.15` (entry point, `doctor`, `doctor --fix`, `restore`, presets and guided flow, update path, ledger budget) and `P3.9`, `P3.10` (agent loading and the four agents), all Planned. `P3.9` must reconcile the role names of `P3.3` with the contract
+- Open and unverified, stated in the contract: Windows import behavior, agent support in Codex, Pi and Antigravity, append-only versus replace-in-place for the ledger
+
+## 2026-12-05 - The core is delivered from an installed copy, not from the clone (P2.8)
+- installer/install.sh: `CORE_RULES.md` is copied to `~/.local/state/keel-core/copies/core-rules.md` on every run, and Claude Code imports that copy while the other harnesses get a block with its content. Before, the import pointed at the clone's own file, so editing `CORE_RULES.md` changed the operator's active rules in every session at once. Found by the operator, who stated the intent: everything a harness loads comes from an installed location outside the repository
+- An `@import` that still points at the clone is reported as a `note` and left alone, since it is the operator's line; while it stays the core loads twice (installer/README.md)
+- tests/test_installer.py: three new tests (no path of the clone reaches a harness, a stale copy is refreshed, a direct import of the clone is reported and kept) and four assertions moved to the installed copy. The suite is 57 tests, one skipped. Non-vacuity: against the previous installer, five tests fail
+- README.md, installer/README.md, docs/context.md, docs/roadmap.md (`P2.8`) updated. Not done: the operator's own global rules file still imports the clone; moving it is a real run of the installer, which waits for the operator's go-ahead
+
 ## 2026-12-04 - Always on: the core, the persona and the ledger; everything else on demand
 - The model, decided by the operator: `CORE_RULES.md` is the core - clear rules for any activity and the entry point to every module - and is always loaded with the persona (identity and adaptation to the operator) and the feedback ledger (the operator's feedback). Engram is the memory, as an MCP server. Specialized rules open on demand by activity: development today, through the `ai-governance` skill; security and design are planned modules
 - CORE_RULES.md: new "Always loaded" section naming the persona, the ledger and Engram; the gate table routes by skill instead of repository-relative paths, which did not resolve from another project; rows for the planned `security-pentesting` and `design` skills; rule 6 points at the live ledger instead of a repository path

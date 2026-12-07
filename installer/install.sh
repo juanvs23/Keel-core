@@ -253,6 +253,11 @@ elif op == "copy-write":
         os.makedirs(os.path.dirname(out), exist_ok=True)
         open(out, "w", encoding="utf-8").write(text)
 
+elif op == "imports-source":
+    # yes when the file has an @import line that resolves to the source
+    target, source = args
+    print("yes" if any(imports(l, source) for l in read(target).splitlines()) else "no")
+
 elif op == "kit-remove":
     # remove one kit: its managed block, or the import line of its source
     target, kit, source = args
@@ -483,7 +488,7 @@ kit_label() {
 
 kit_source() {
   case "$1" in
-    keel-core-rules) echo "$CORE_FILE" ;;
+    keel-core-rules) echo "$COPY_DIR/core-rules.md" ;;
     keel-persona) echo "$COPY_DIR/persona-pointer.md" ;;
     keel-ledger) echo "$COPY_DIR/ledger-pointer.md" ;;
     keel-persona-copy) echo "$COPY_DIR/persona.md" ;;
@@ -516,6 +521,10 @@ ensure_live() {
 # a temporary directory, from the template when the live file is still missing.
 build_copies() {
   local live
+  # The core reaches a harness from an installed copy, never from this clone:
+  # editing the clone changes nothing a harness loads until the next run.
+  cmp -s "$CORE_FILE" "$COPY_DIR/core-rules.md" 2>/dev/null \
+    || { mkdir -p "$COPY_DIR" && cp "$CORE_FILE" "$COPY_DIR/core-rules.md"; }
   for live in persona ledger; do
     local file="$PERSONA_LIVE" template="$PERSONA_TEMPLATE"
     [[ $live == ledger ]] && { file="$LEDGER_LIVE"; template="$LEDGER_TEMPLATE"; }
@@ -600,6 +609,9 @@ deliver_kits() {
     target="$(rules_target "$h")"
     if [[ "$(py legacy-rules "$target")" == yes ]]; then
       report "$h" rules note "$target loads the full development rules always-on (not installed by Keel-core); they duplicate the on-demand ai-governance skill"
+    fi
+    if [[ "$(py imports-source "$target" "$CORE_FILE")" == yes ]]; then
+      report "$h" core note "$target imports the clone's CORE_RULES.md directly; remove that line, the installed copy replaces it"
     fi
   done
 }

@@ -20,6 +20,13 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v7
 
+      - name: Install Go
+        # First-party action, so it uses its major tag like the checkout
+        # above. The version comes from go.mod, the single place that fixes it.
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
       - name: Install uv
         # Third-party actions are pinned to a commit SHA, as their own
         # documentation recommends. The first-party action above uses its

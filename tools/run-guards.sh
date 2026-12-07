@@ -10,12 +10,20 @@
 # Usage:
 #   bash tools/run-guards.sh
 #
-# It runs from the repository root whatever the current directory is, and it
-# resolves the interpreter and the locked dependencies through `uv`.
+# It runs from the repository root whatever the current directory is. It runs
+# the Go tests first (the installer), then the Python guards, which resolve the
+# interpreter and the locked dependencies through `uv`. Either failing fails
+# the command; a missing Go is an error, never a silent skip.
 
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
+
+command -v go >/dev/null 2>&1 || {
+  echo "tools/run-guards.sh: Go is required to test the installer (see go.mod)" >&2
+  exit 1
+}
+go test ./... -count=1
 
 exec uv run python -m unittest discover -s tests -v
