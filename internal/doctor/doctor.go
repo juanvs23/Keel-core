@@ -10,6 +10,7 @@ import (
 
 	"github.com/juanvs23/Keel-core/internal/backup"
 	"github.com/juanvs23/Keel-core/internal/deliver"
+	"github.com/juanvs23/Keel-core/internal/harness"
 	"github.com/juanvs23/Keel-core/internal/install"
 	"github.com/juanvs23/Keel-core/internal/manifest"
 )
@@ -204,7 +205,25 @@ func Installation(o install.Options) ([]Finding, error) {
 		}
 	}
 
+	// Skills: the installer's copy that is gone or that drifted from its source.
+	// A directory without the mark is the operator's and is not judged.
+	states, err := install.SkillStates(o)
+	if err != nil {
+		return out, err
+	}
+	for _, st := range states {
+		switch {
+		case st.Recorded && !st.Present:
+			out = append(out, Finding{Check: "skill-missing", Severity: Warning,
+				Message: "the skill the installer put at " + st.Dest + " is gone", Remedy: fix})
+		case st.Marked && !st.Current:
+			out = append(out, Finding{Check: "skill-stale", Severity: Warning,
+				Message: "the skill at " + st.Dest + " differs from its source", Remedy: fix})
+		}
+	}
+
 	for _, h := range o.Harnesses {
+		out = append(out, sizeFinding(h, o.Home)...)
 		for _, f := range []string{h.Rules, h.Config} {
 			if f == "" {
 				continue
@@ -270,4 +289,35 @@ func legacyRules(text string) bool {
 		}
 	}
 	return false
+}
+
+// sizeFinding says when a harness that cuts its rules would cut what it is given,
+// or is close. The size counts the rules file and every file it links, as the
+// harness does. The ledger grows by appending, so what is cut first is the newest
+// entries.
+func sizeFinding(h harness.Info, home string) []Finding {
+	if h.MaxBytes == 0 || h.Strategy != "link" {
+		return nil
+	}
+	info, err := os.Stat(h.Rules)
+	if err != nil {
+		return nil
+	}
+	total := int(info.Size())
+	targets, _ := deliver.LinkTargets(h.Rules, home)
+	for _, t := range targets {
+		if fi, err := os.Stat(t); err == nil {
+			total += int(fi.Size())
+		}
+	}
+	remedy := Remedy{Kind: "manual", Text: "Shorten what " + h.ID + " loads, most of all the ledger: keep a compact always-on part and read the rest on demand (roadmap P2.15)."}
+	switch {
+	case total > h.MaxBytes:
+		return []Finding{{Check: "size-limit", Component: h.ID, Severity: Warning,
+			Message: fmt.Sprintf("%s loads %d bytes of rules and cuts at about %d: the end is lost, and the end of the ledger is its newest entries", h.ID, total, h.MaxBytes), Remedy: remedy}}
+	case total*100 >= h.MaxBytes*85:
+		return []Finding{{Check: "size-limit", Component: h.ID, Severity: Warning,
+			Message: fmt.Sprintf("%s loads %d bytes of rules, %d%% of the %d it reads before cutting", h.ID, total, total*100/h.MaxBytes, h.MaxBytes), Remedy: remedy}}
+	}
+	return nil
 }

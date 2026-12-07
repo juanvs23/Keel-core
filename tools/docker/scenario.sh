@@ -45,6 +45,8 @@ check "Claude Code imports the hub, keeping the operator's text" bash -c "head -
 check "Antigravity links the hub" has "$HOME/.gemini/config/AGENTS.md" '@[keel-core](~/.config/keel-core/keel-core.md)'
 check "OpenCode lists the hub and keeps its theme" bash -c "grep -q '\"theme\": \"dark\"' '$HOME/.config/opencode/opencode.json' && grep -q '~/.config/keel-core/keel-core.md' '$HOME/.config/opencode/opencode.json'"
 check "Codex and Pi hold a copy with the complements inlined" bash -c "for f in '$HOME/.codex/AGENTS.md' '$HOME/.pi/agent/AGENTS.md'; do grep -q 'governance-kit:keel-core:begin' \$f && grep -q '^## ledger' \$f && grep -q '^## persona' \$f || exit 1; done"
+check "the skill is installed once per directory: Claude Code's, and the one the other four read" test -s "$HOME/.claude/skills/ai-governance/SKILL.md" -a -s "$HOME/.agents/skills/ai-governance/SKILL.md"
+check "the whole skill tree is copied, with its ownership mark" test -s "$HOME/.agents/skills/ai-governance/templates/roadmap-template.md" -a -s "$HOME/.agents/skills/ai-governance/.keel-core"
 check "no harness file names the repository" bash -c "! grep -rl '$ROOT' '$HOME/.claude' '$HOME/.codex' '$HOME/.config/opencode' '$HOME/.pi' '$HOME/.gemini'"
 sums="$(cd "$HOME" && find . -type f ! -path './.local/state/*' -exec sha256sum {} + | sort)"
 k install >/dev/null
@@ -59,6 +61,7 @@ check "uninstall exits 0" test "$rc" = 0
 check "Claude Code is as the operator left it" test "$(cat "$HOME/.claude/CLAUDE.md")" = "my claude notes"
 check "Codex and Pi hold no block" bash -c "! grep -q keel-core '$HOME/.codex/AGENTS.md' '$HOME/.pi/agent/AGENTS.md'"
 check "the hub and the live files stay" test -s "$H" -a -s "$HOME/.config/keel-core/persona/PERSONA.md"
+check "both copies of the skill are removed" test ! -e "$HOME/.claude/skills/ai-governance" -a ! -e "$HOME/.agents/skills/ai-governance"
 k restore latest >/dev/null; rc=$?
 check "restore latest exits 0" test "$rc" = 0
 check "restore brings the install back" has "$HOME/.claude/CLAUDE.md" '@~/.config/keel-core/keel-core.md'
@@ -97,8 +100,19 @@ CLAUDE_CONFIG_DIR="$HOME/cfg-claude" XDG_CONFIG_HOME="$HOME/xdg" k install >/dev
 check "install exits 0" test "$rc" = 0
 check "the hub is under XDG_CONFIG_HOME" test -s "$HOME/xdg/keel-core/keel-core.md"
 check "Claude Code is connected in CLAUDE_CONFIG_DIR" test -s "$HOME/cfg-claude/CLAUDE.md"
+check "...and its skill goes under CLAUDE_CONFIG_DIR too" test -s "$HOME/cfg-claude/skills/ai-governance/SKILL.md"
 check "OpenCode is connected under XDG_CONFIG_HOME" has "$HOME/xdg/opencode/opencode.json" 'keel-core.md'
 check "nothing was written to the default places" test ! -e "$HOME/.claude" -a ! -e "$HOME/.config/keel-core"
+
+sc "7. a skill directory that is the operator's is never touched"
+mkharnesses; mkdir -p "$HOME/.agents/skills/ai-governance"; printf 'MY OWN SKILL\n' > "$HOME/.agents/skills/ai-governance/SKILL.md"
+out="$(k install)"; rc=$?
+check "install exits 0 and says it respected it" bash -c "[ $rc = 0 ] && printf '%s' '$out' | grep -q respected"
+check "the operator's skill is byte for byte as it was" test "$(cat "$HOME/.agents/skills/ai-governance/SKILL.md")" = "MY OWN SKILL"
+check "Claude Code's directory, which was free, got its copy" test -s "$HOME/.claude/skills/ai-governance/.keel-core"
+k uninstall >/dev/null
+check "uninstall leaves the operator's skill" test "$(cat "$HOME/.agents/skills/ai-governance/SKILL.md")" = "MY OWN SKILL"
+check "doctor does not judge the operator's skill" bash -c "keel doctor --root '$ROOT' | grep -vq skill-"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]
