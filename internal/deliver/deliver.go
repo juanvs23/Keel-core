@@ -268,7 +268,7 @@ func tidy(before, after string) string {
 
 // resolves reports whether an "@path" line points at source, expanding "~" and
 // following links.
-func resolves(line, source, home string) bool {
+func resolves(line, source, home, dir string) bool {
 	line = strings.TrimSpace(line)
 	if !strings.HasPrefix(line, "@") {
 		return false
@@ -277,14 +277,27 @@ func resolves(line, source, home string) bool {
 	if p == "~" || strings.HasPrefix(p, "~/") {
 		p = filepath.Join(home, p[1:])
 	}
-	return real(p) == real(source)
+	// A relative path is relative to the file that holds the line, as a harness
+	// reads it, and not to wherever this program was started.
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(dir, p)
+	}
+	return real(abs(p)) == real(abs(source))
+}
+
+func abs(p string) string {
+	if a, err := filepath.Abs(p); err == nil {
+		return a
+	}
+	return p
 }
 
 // RemoveImport takes the first "@path" line that resolves to source out of the
 // file, with the one blank line the installer put beside it, and writes nothing
 // when there is none. It reports whether the file was written.
 func RemoveImport(file, source, home string) (bool, error) {
-	return removeFirstLine(file, func(l string) bool { return resolves(l, source, home) })
+	dir := filepath.Dir(file)
+	return removeFirstLine(file, func(l string) bool { return resolves(l, source, home, dir) })
 }
 
 // RemoveLine takes the first line equal to line (ignoring surrounding space) out
@@ -339,7 +352,7 @@ func HasImportOf(file, source, home string) (bool, error) {
 		return false, err
 	}
 	for _, l := range strings.Split(existing, "\n") {
-		if resolves(l, source, home) {
+		if resolves(l, source, home, filepath.Dir(file)) {
 			return true, nil
 		}
 	}

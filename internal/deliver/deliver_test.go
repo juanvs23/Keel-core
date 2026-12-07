@@ -331,3 +331,26 @@ func TestRemoveLinesTakesEveryMatchAndOnlyThose(t *testing.T) {
 		t.Fatal("nothing left to remove must write nothing")
 	}
 }
+
+func TestARelativeImportIsRelativeToTheFileThatHoldsIt(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "sub"), 0o755)
+	src := filepath.Join(dir, "core.md")
+	os.WriteFile(src, []byte("x"), 0o644)
+	rules := filepath.Join(dir, "sub", "CLAUDE.md")
+	os.WriteFile(rules, []byte("mine\n\n@../core.md\n"), 0o644)
+	// Whatever directory the program runs from, the line names core.md one level up.
+	if ok, err := HasImportOf(rules, src, "/h"); err != nil || !ok {
+		t.Fatalf("a relative import must resolve against the file's own directory: %v %v", ok, err)
+	}
+	other := filepath.Join(dir, "other.md")
+	if ok, _ := HasImportOf(rules, other, "/h"); ok {
+		t.Fatal("a different file must not match")
+	}
+	if c, err := RemoveImport(rules, src, "/h"); !c || err != nil {
+		t.Fatalf("%v %v", c, err)
+	}
+	if b, _ := os.ReadFile(rules); string(b) != "mine\n" {
+		t.Fatalf("%q", b)
+	}
+}
