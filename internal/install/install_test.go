@@ -114,6 +114,11 @@ func TestOneHubAndOneConnectionPerHarness(t *testing.T) {
 		t.Fatalf("antigravity:\n%s", got)
 	}
 	oc := read(t, f.file("opencode"))
+	for _, e := range []string{"~/.config/keel-core/persona/PERSONA.md", "~/.config/keel-core/live/FEEDBACK-LEDGER.md"} {
+		if !strings.Contains(oc, e) {
+			t.Fatalf("OpenCode follows no includes, so it must list %s itself:\n%s", e, oc)
+		}
+	}
 	if !strings.Contains(oc, `"mine.md"`) || !strings.Contains(oc, `"theme": "dark"`) || !strings.Contains(oc, "~/.config/keel-core/keel-core.md") {
 		t.Fatalf("opencode:\n%s", oc)
 	}
@@ -146,11 +151,11 @@ func TestSecondRunChangesNothing(t *testing.T) {
 	}
 }
 
-func TestAddingAComplementChangesTheHubAndNoHarnessThatImports(t *testing.T) {
+func TestAddingAComplementChangesTheHubAndNoHarnessThatFollowsIncludes(t *testing.T) {
 	f := setup(t)
 	f.o.Components = []manifest.Component{comp("core-rules", "core", "CORE_RULES.md"), comp("feedback-ledger", "ledger", "live/L.md")}
 	Run(f.o, f.store)
-	importers := f.snapshot("claude-code", "antigravity", "opencode")
+	importers := f.snapshot("claude-code", "antigravity")
 	if strings.Contains(read(t, f.o.HubPath()), "PERSONA.md") {
 		t.Fatal("no persona yet")
 	}
@@ -162,12 +167,18 @@ func TestAddingAComplementChangesTheHubAndNoHarnessThatImports(t *testing.T) {
 	if !strings.Contains(read(t, f.o.HubPath()), "@persona/PERSONA.md") {
 		t.Fatal("the hub must connect the new complement")
 	}
-	if f.snapshot("claude-code", "antigravity", "opencode") != importers {
-		t.Fatal("a complement added later must not change any harness file that imports the hub")
+	if f.snapshot("claude-code", "antigravity") != importers {
+		t.Fatal("a complement added later must not change any harness file that follows includes")
 	}
 	s := statuses(rows)
-	if s["claude-code/keel-core"] != "present" || s["opencode/keel-core"] != "present" || s["codex/keel-core"] != "updated" {
-		t.Fatalf("only the harness that holds a copy is updated: %v", s)
+	if s["claude-code/keel-core"] != "present" || s["antigravity/keel-core"] != "present" {
+		t.Fatalf("the harnesses that follow includes are untouched: %v", s)
+	}
+	if s["codex/keel-core"] != "updated" || s["opencode/keel-core"] != "updated" {
+		t.Fatalf("the harnesses that hold a copy or list files are updated: %v", s)
+	}
+	if !strings.Contains(read(t, f.file("opencode")), "PERSONA.md") {
+		t.Fatal("OpenCode follows no includes, so it must list the new complement itself")
 	}
 	if !strings.Contains(read(t, f.file("codex")), "# Persona template") {
 		t.Fatal("the copy must carry the new complement")

@@ -134,6 +134,15 @@ func TestAConnectionThatIsGoneOrStalePerHarness(t *testing.T) {
 	}
 }
 
+func TestOpenCodeWithTheHubButWithoutAComplementIsStale(t *testing.T) {
+	o, _ := installed(t)
+	cfg := o.Harnesses[2].Config
+	os.WriteFile(cfg, []byte(`{"instructions":["~/.config/keel-core/keel-core.md"]}`), 0o600)
+	if m := byHarness(t, o); !m["entry-stale@opencode"] || m["entry-missing@opencode"] {
+		t.Fatalf("OpenCode follows no includes, so a missing complement entry means it does not get the persona: %v", m)
+	}
+}
+
 func TestTheEarlierModelIsReportedEvenWithoutARecord(t *testing.T) {
 	o, _ := installed(t)
 	os.Remove(filepath.Join(o.StateDir, "installed")) // a machine only the earlier model touched

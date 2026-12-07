@@ -148,3 +148,26 @@ func RemoveFromList(file, key, value string) (bool, error) {
 	}
 	return true, write(real, mode, string(renderObject(ms)))
 }
+
+// RemoveMatching takes every entry of the list under key for which drop is true;
+// an emptied list is removed. It reports whether the file was written.
+func RemoveMatching(file, key string, drop func(string) bool) (bool, error) {
+	real, ms, mode, exists, err := loadJSON(file)
+	if err != nil || !exists {
+		return false, err
+	}
+	list, at, err := listOf(ms, key)
+	if err != nil || at < 0 {
+		return false, err
+	}
+	kept := slices.DeleteFunc(slices.Clone(list), drop)
+	if len(kept) == len(list) {
+		return false, nil
+	}
+	if len(kept) == 0 {
+		ms = slices.Delete(ms, at, at+1)
+	} else {
+		ms[at].raw, _ = json.Marshal(kept)
+	}
+	return true, write(real, mode, string(renderObject(ms)))
+}
