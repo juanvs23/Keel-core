@@ -10,6 +10,24 @@ http.createServer((req, res) => {
   req.on("data", d => body += d);
   req.on("end", () => {
     fs.appendFileSync(log, JSON.stringify({ url: req.url, method: req.method, body }) + "\n");
+    // OpenAI Responses API, for Codex.
+    if (req.url.startsWith("/v1/responses")) {
+      const item = (st, text) => ({type:"message",id:"msg_1",role:"assistant",status:st,content:text?[{type:"output_text",text,annotations:[]}]:[]});
+      const resp = (st, out) => ({id:"resp_1",object:"response",created_at:1,status:st,model:"m",output:out,usage:{input_tokens:1,input_tokens_details:{cached_tokens:0},output_tokens:1,output_tokens_details:{reasoning_tokens:0},total_tokens:2}});
+      let wantStream = true; try { wantStream = JSON.parse(body).stream !== false; } catch {}
+      if (!wantStream) { res.setHeader("content-type","application/json"); return res.end(JSON.stringify(resp("completed",[item("completed","ok")]))); }
+      res.writeHead(200, {"content-type":"text/event-stream"});
+      const ev = (t, d) => res.write(`event: ${t}\ndata: ${JSON.stringify({type:t,...d})}\n\n`);
+      ev("response.created", {response: resp("in_progress", [])});
+      ev("response.output_item.added", {output_index:0, item:item("in_progress","")});
+      ev("response.content_part.added", {item_id:"msg_1", output_index:0, content_index:0, part:{type:"output_text",text:"",annotations:[]}});
+      ev("response.output_text.delta", {item_id:"msg_1", output_index:0, content_index:0, delta:"ok"});
+      ev("response.output_text.done", {item_id:"msg_1", output_index:0, content_index:0, text:"ok"});
+      ev("response.content_part.done", {item_id:"msg_1", output_index:0, content_index:0, part:{type:"output_text",text:"ok",annotations:[]}});
+      ev("response.output_item.done", {output_index:0, item:item("completed","ok")});
+      ev("response.completed", {response: resp("completed", [item("completed","ok")])});
+      return res.end();
+    }
     // Anthropic Messages API, for Claude Code.
     if (req.url.startsWith("/v1/messages/count_tokens")) { res.setHeader("content-type","application/json"); return res.end(JSON.stringify({input_tokens:1})); }
     if (req.url.startsWith("/v1/messages")) {

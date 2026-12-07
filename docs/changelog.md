@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-07 - Codex in the bench
+- The real Codex 0.174.0 (npm `@openai/codex`) runs `codex exec` against the fake endpoint, which now speaks the OpenAI Responses protocol (`/v1/responses`); Codex's own source says `wire_api = "chat"` was removed and only `responses` is accepted. Core, persona and ledger (inlined in the block) and the operator's AGENTS.md text all arrive. 18 checks in the harness bench
+- Measured, not assumed: a copy goes stale. A ledger line written after the install does not reach Codex, and it does after `keel install` runs again. The agent writes the live files, so Codex and Pi (which hold copies) lag behind Claude Code, Antigravity and OpenCode until a refresh; the contract names this (`sync`), and today `keel install` is the refresh. Whether to refresh automatically, or document the lag, is a product decision not taken here
+
 ## 2026-12-07 - Claude Code in the bench
 - The real Claude Code 2.1.337 (npm `@anthropic-ai/claude-code`, as its documentation says) runs `claude -p` against the fake endpoint, which now also speaks the Anthropic Messages API (`/v1/messages`, streaming and not). No account; the bench runs with no network. The request carries the core, the persona (through the `@` line inside the hub: nested includes are followed, as the specification said), the ledger and the operator's own CLAUDE.md text. Run without an install, the same command shows no core and still the operator's text, so the check can fail
 - No defect found in the installer by this step; 11 checks now in the harness bench
