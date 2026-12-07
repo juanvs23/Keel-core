@@ -12,13 +12,15 @@ import (
 
 // Info is one harness: where it lives, and whether it was found.
 type Info struct {
-	ID       string `json:"id"` // a name from manifest.Harnesses
-	CLI      string `json:"cli"`
-	Dir      string `json:"dir"`
-	Rules    string `json:"rules"` // the always-on instructions file
-	MCP      string `json:"mcp"`   // where MCP servers are registered
-	Detected bool   `json:"detected"`
-	Why      string `json:"why"` // "cli", "dir", "cli and dir" or "not found"
+	ID         string `json:"id"` // a name from manifest.Harnesses
+	CLI        string `json:"cli"`
+	Dir        string `json:"dir"`
+	Rules      string `json:"rules"`                 // the always-on instructions file
+	MCP        string `json:"mcp"`                   // where MCP servers are registered
+	Strategy   string `json:"strategy"`              // "import" or "block": how the rules reach this harness
+	NeverTouch string `json:"never_touch,omitempty"` // a file of the harness reserved for the operator
+	Detected   bool   `json:"detected"`
+	Why        string `json:"why"` // "cli", "dir", "cli and dir" or "not found"
 }
 
 // Env is what detection looks at, so a test never reads the real machine.
@@ -64,11 +66,11 @@ func Detect(e Env) []Info {
 	agy := j(e.Home, ".gemini", "config")
 
 	infos := []Info{
-		{ID: "claude-code", CLI: "claude", Dir: claudeDir, Rules: j(claudeDir, "CLAUDE.md"), MCP: claudeJSON},
-		{ID: "codex", CLI: "codex", Dir: codex, Rules: j(codex, "AGENTS.md"), MCP: j(codex, "config.toml")},
-		{ID: "opencode", CLI: "opencode", Dir: opencode, Rules: j(opencode, "AGENTS.md"), MCP: j(opencode, "opencode.json")},
-		{ID: "pi", CLI: "pi", Dir: pi, Rules: j(pi, "AGENTS.md"), MCP: j(pi, "mcp.json")},
-		{ID: "antigravity", CLI: "agy", Dir: agy, Rules: j(agy, "AGENTS.md"), MCP: j(agy, "mcp_config.json")},
+		{ID: "claude-code", CLI: "claude", Dir: claudeDir, Rules: j(claudeDir, "CLAUDE.md"), MCP: claudeJSON, Strategy: "import"},
+		{ID: "codex", CLI: "codex", Dir: codex, Rules: j(codex, "AGENTS.md"), MCP: j(codex, "config.toml"), Strategy: "block", NeverTouch: j(codex, "AGENTS.override.md")},
+		{ID: "opencode", CLI: "opencode", Dir: opencode, Rules: j(opencode, "AGENTS.md"), MCP: j(opencode, "opencode.json"), Strategy: "block"},
+		{ID: "pi", CLI: "pi", Dir: pi, Rules: j(pi, "AGENTS.md"), MCP: j(pi, "mcp.json"), Strategy: "block"},
+		{ID: "antigravity", CLI: "agy", Dir: agy, Rules: j(agy, "AGENTS.md"), MCP: j(agy, "mcp_config.json"), Strategy: "block"},
 	}
 	for i := range infos {
 		_, err := e.LookPath(infos[i].CLI)

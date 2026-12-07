@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/juanvs23/Keel-core/internal/backup"
+	"github.com/juanvs23/Keel-core/internal/harness"
 )
 
 var repo = filepath.Join("..", "..")
@@ -176,5 +177,66 @@ func TestHarnessesListsAllFiveAndNeverFails(t *testing.T) {
 	}
 	if code, _, _ := exec(t, "harnesses", "extra"); code != exitUsage {
 		t.Fatalf("want usage, got %d", code)
+	}
+}
+
+func installEnv(t *testing.T) (home, state string, sys func() (harness.Env, error)) {
+	t.Helper()
+	home, state = t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sys = func() (harness.Env, error) {
+		return harness.Env{
+			Home: home, Getenv: func(string) string { return "" },
+			LookPath: func(string) (string, error) { return "", os.ErrNotExist },
+			IsDir:    func(p string) bool { i, err := os.Stat(p); return err == nil && i.IsDir() },
+		}, nil
+	}
+	return
+}
+
+func TestInstallEndToEndThenRestore(t *testing.T) {
+	home, state, sys := installEnv(t)
+	var o, e bytes.Buffer
+	args := []string{"--root", repo, "--state-dir", state}
+	if code := runInstall(args, &o, &e, sys); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, o.String(), e.String())
+	}
+	claude := filepath.Join(home, ".claude", "CLAUDE.md")
+	b, _ := os.ReadFile(claude)
+	if !strings.Contains(string(b), "@"+filepath.Join(state, "copies", "core-rules.md")) {
+		t.Fatalf("no core import: %s", b)
+	}
+	if !strings.Contains(o.String(), "claude-code") || strings.Contains(o.String(), "codex ") {
+		t.Fatalf("only the detected harness: %s", o.String())
+	}
+	if code, _, _ := exec(t, "restore", "latest", "--state-dir", state); code != exitOK {
+		t.Fatalf("restore exit %d", code)
+	}
+	if _, err := os.Stat(claude); err == nil {
+		t.Fatal("restore must remove the file the install created")
+	}
+}
+
+func TestInstallDryRunAndFailures(t *testing.T) {
+	home, state, sys := installEnv(t)
+	var o, e bytes.Buffer
+	if code := runInstall([]string{"--root", repo, "--state-dir", state, "--dry-run", "--json"}, &o, &e, sys); code != exitOK || !strings.Contains(o.String(), "would-add") {
+		t.Fatalf("exit %d: %s %s", code, o.String(), e.String())
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "CLAUDE.md")); err == nil {
+		t.Fatal("dry run wrote")
+	}
+	o.Reset()
+	e.Reset()
+	if code := runInstall([]string{"--root", repo, "--state-dir", state, "--only", "codex"}, &o, &e, sys); code != exitFailed || !strings.Contains(e.String(), "no supported harness") {
+		t.Fatalf("a requested harness that is absent must fail: %d %s", code, e.String())
+	}
+	if code := runInstall([]string{"--root", repo, "--only", "nope"}, &o, &e, sys); code != exitUsage {
+		t.Fatalf("unknown harness: %d", code)
+	}
+	if code := runInstall([]string{"--root", repo, "--component", "nope"}, &o, &e, sys); code != exitUsage {
+		t.Fatalf("unknown component: %d", code)
 	}
 }
