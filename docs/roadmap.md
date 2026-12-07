@@ -193,4 +193,4 @@ Waiting for the operator:
 3. **The ledger budget (`P2.15`).** Antigravity cuts the end of the ledger at about 24,000 bytes, and the ledger grows at its end. `doctor` warns; the decision is how the ledger is shortened (a compact always-on part and a full part on demand).
 4. **How a third-party component is trusted and verified** (the delivery is generic on purpose, so a component the operator did not write needs only a manifest; whether it is accepted is the open question). The operator will decide it after the analysis of their own system.
 5. **Merge decision - the current branch → `main`.** A human decides whether to open a pull request. Until then, `main` still holds the old tree.
-6. **P4.2 - `.atl/`**: ignore it or track a curated registry.
+6. **P4.2 - the `.atl/` directory** (untracked, so absent from a fresh checkout): ignore it or track a curated registry.
