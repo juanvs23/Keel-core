@@ -7,8 +7,8 @@
   "sources": ["persona/PERSONA.template.md"],
   "options": [
     {"key": "name", "label": "Name", "type": "text", "default": "", "help": "What you call the companion. Not in the persona template yet."},
-    {"key": "humor", "label": "Humor", "type": "choice", "choices": ["nada", "ligero", "notable"], "default": "ligero"},
-    {"key": "verbosidad_directa", "label": "Verbosity", "type": "choice", "choices": ["alta", "muy alta"], "default": "alta", "help": "Setting of the persona template: how compact answers are."},
-    {"key": "confirmar_antes_editar_codigo", "label": "Confirm before editing code", "type": "choice", "choices": ["sí", "no"], "default": "sí"}
+    {"key": "humor", "label": "Humor", "type": "choice", "choices": ["none", "light", "notable"], "default": "light"},
+    {"key": "direct_verbosity", "label": "Verbosity", "type": "choice", "choices": ["high", "very high"], "default": "high", "help": "Setting of the persona template: how compact answers are."},
+    {"key": "confirm_before_editing_code", "label": "Confirm before editing code", "type": "choice", "choices": ["yes", "no"], "default": "yes"}
   ]
 }

@@ -13,6 +13,7 @@ sc()  { printf '\n== %s\n' "$1"; }
 CORE="Core Rules - Keel-core"          # a line of the core
 PERSONA="MARKER_PERSONA_7f3a"
 LEDGER="MARKER_LEDGER_91c2"
+SKILL="Governance rules for AI-assisted development"   # the description of the installed skill
 
 reset() { rm -rf "$HOME/.config" "$HOME/.local/state" "$HOME/work" "$HOME/.claude" "$HOME/.codex" "$HOME/.pi" "$HOME/.gemini"; mkdir -p "$HOME/work"; : > /tmp/mock.log; }
 mark()  { printf '\n%s\n' "$PERSONA" >> "$HOME/.config/keel-core/persona/PERSONA.md"; printf '\n%s\n' "$LEDGER" >> "$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"; }
@@ -29,6 +30,7 @@ mock; (cd "$HOME/work" && timeout 90 opencode run "say hi" >/dev/null 2>&1); unm
 check "the core reaches the model"    test "$(sent "$CORE")"    -ge 1
 check "the persona reaches the model" test "$(sent "$PERSONA")" -ge 1
 check "the ledger reaches the model"  test "$(sent "$LEDGER")"  -ge 1
+check "the skill reaches the model (its description, from ~/.agents/skills)" test "$(sent "$SKILL")" -ge 1
 
 # Control: the defect found on 2026-12-07. With only the hub in the list the
 # persona must NOT arrive; if it does, OpenCode started following includes and
@@ -50,6 +52,7 @@ check "the request reached the endpoint" test "$(sent '/v1/messages')" -ge 1
 check "the core reaches the model (the import of the hub is followed)" test "$(sent "$CORE")" -ge 1
 check "the persona reaches the model (the include inside the hub is followed)" test "$(sent "$PERSONA")" -ge 1
 check "the ledger reaches the model" test "$(sent "$LEDGER")" -ge 1
+check "the skill reaches the model (its description, from ~/.claude/skills)" test "$(sent "$SKILL")" -ge 1
 check "the operator's own CLAUDE.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
 
 sc "Codex $(codex --version 2>/dev/null | tail -1)"
@@ -64,6 +67,7 @@ check "the request reached the endpoint" test "$(sent '/v1/responses')" -ge 1
 check "the core reaches the model (the block holds the hub)" test "$(sent "$CORE")" -ge 1
 check "the persona reaches the model (inlined in the copy)" test "$(sent "$PERSONA")" -ge 1
 check "the ledger reaches the model (inlined in the copy)" test "$(sent "$LEDGER")" -ge 1
+check "the skill reaches the model (its description, from ~/.agents/skills)" test "$(sent "$SKILL")" -ge 1
 check "the operator's own AGENTS.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
 # The known limit of a copy: what the agent writes to a live file later does not
 # reach this harness until the installer runs again.
@@ -87,6 +91,7 @@ check "the request reached the endpoint" test "$(sent '/v1/chat/completions')" -
 check "the core reaches the model (the block holds the hub)" test "$(sent "$CORE")" -ge 1
 check "the persona reaches the model (inlined in the copy)" test "$(sent "$PERSONA")" -ge 1
 check "the ledger reaches the model (inlined in the copy)" test "$(sent "$LEDGER")" -ge 1
+check "the skill reaches the model (its description, from ~/.agents/skills)" test "$(sent "$SKILL")" -ge 1
 check "the operator's own AGENTS.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
 printf '\n%s\n' "$LATER" >> "$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"
 : > /tmp/mock.log; mock; pirun; unmock
@@ -107,6 +112,7 @@ check "the request reached the endpoint" test "$(sent ':streamGenerateContent')"
 check "the core reaches the model (the link to the hub is expanded)" test "$(sent "$CORE")" -ge 1
 check "the persona reaches the model (linked by the installer)" test "$(sent "$PERSONA")" -ge 1
 check "the ledger reaches the model (linked by the installer)" test "$(sent "$LEDGER")" -ge 1
+check "the skill reaches the model (its description, from ~/.agents/skills)" test "$(sent "$SKILL")" -ge 1
 check "the operator's own AGENTS.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
 # Control: the defect found on 2026-12-07. With only the hub linked the persona
 # must NOT arrive; if it does, Antigravity started following nested includes.
@@ -116,6 +122,19 @@ printf 'OPERATOR_TEXT_55d1\n\n@[keel-core](~/.config/keel-core/keel-core.md)\n' 
 : > /tmp/mock.log; mock; agyrun; unmock
 check "control: with only the hub linked, the core arrives" test "$(sent "$CORE")" -ge 1
 check "control: ...and the persona does not (nested includes are not followed)" test "$(sent "$PERSONA")" = 0
+
+# The size limit, measured with the real program. Antigravity reads about 24,000
+# bytes of rules after expanding the links and cuts the rest; the ledger grows at
+# its end, so what is cut is the newest entries. doctor says so before it happens.
+agyreset
+keel install --root "$ROOT" >/dev/null 2>&1
+L="$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"; : > "$L"
+for i in $(seq 1 480); do printf 'LEDGERLINE-%05d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$i" >> "$L"; done   # about 30 KB
+: > /tmp/mock.log; mock; agyrun; unmock
+check "limit: the first lines of a 30 KB ledger reach Antigravity" test "$(sent 'LEDGERLINE-00001')" -ge 1
+check "limit: ...and the newest lines do not (it cuts at about 24,000 bytes)" test "$(sent 'LEDGERLINE-00480')" = 0
+check "doctor warns about it with a size-limit finding" bash -c "keel doctor --root '$ROOT' | grep -q 'size-limit'"
+check "...and for no other harness (none of them cut anything measured)" bash -c "[ \$(keel doctor --root '$ROOT' | grep -c 'size-limit') = 1 ]"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

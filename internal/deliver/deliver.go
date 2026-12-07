@@ -393,3 +393,22 @@ func LinkTarget(line string) (string, bool) {
 	}
 	return line[i+2 : len(line)-1], true
 }
+
+// LinkTargets lists the paths of the "@[label](path)" lines of a file, with "~"
+// expanded, in order.
+func LinkTargets(file, home string) ([]string, error) {
+	_, existing, _, exists, err := readTarget(file)
+	if err != nil || !exists {
+		return nil, err
+	}
+	var out []string
+	for _, l := range strings.Split(existing, "\n") {
+		if p, ok := LinkTarget(l); ok {
+			if p == "~" || strings.HasPrefix(p, "~/") {
+				p = filepath.Join(home, p[1:])
+			}
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}

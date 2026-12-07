@@ -49,10 +49,10 @@ func setup(t *testing.T) fx {
 			Root: root, Home: home, StateDir: state, LiveDir: filepath.Join(home, ".config", "keel-core"),
 			Components: []manifest.Component{comp("feedback-ledger", "ledger", "live/L.md"), comp("companion-voice", "persona", "persona/T.md"), comp("core-rules", "core", "CORE_RULES.md")},
 			Harnesses: []harness.Info{
-				{ID: "claude-code", Rules: filepath.Join(home, ".claude", "CLAUDE.md"), Strategy: "import"},
-				{ID: "codex", Rules: filepath.Join(home, ".codex", "AGENTS.md"), Strategy: "block", NeverTouch: filepath.Join(home, ".codex", "AGENTS.override.md")},
-				{ID: "opencode", Rules: filepath.Join(oc, "AGENTS.md"), Config: filepath.Join(oc, "opencode.json"), Strategy: "json"},
-				{ID: "antigravity", Rules: filepath.Join(home, ".gemini/config/AGENTS.md"), Strategy: "link"},
+				{ID: "claude-code", Rules: filepath.Join(home, ".claude", "CLAUDE.md"), Strategy: "import", SkillsDir: filepath.Join(home, ".claude", "skills")},
+				{ID: "codex", Rules: filepath.Join(home, ".codex", "AGENTS.md"), Strategy: "block", NeverTouch: filepath.Join(home, ".codex", "AGENTS.override.md"), SkillsDir: filepath.Join(home, ".agents", "skills")},
+				{ID: "opencode", Rules: filepath.Join(oc, "AGENTS.md"), Config: filepath.Join(oc, "opencode.json"), Strategy: "json", SkillsDir: filepath.Join(home, ".agents", "skills")},
+				{ID: "antigravity", Rules: filepath.Join(home, ".gemini/config/AGENTS.md"), Strategy: "link", SkillsDir: filepath.Join(home, ".agents", "skills")},
 			},
 		},
 	}
@@ -331,7 +331,8 @@ func TestNeedsACoreAndIgnoresOtherKinds(t *testing.T) {
 	if _, err := Run(f.o, f.store); err == nil || !strings.Contains(err.Error(), "no core") {
 		t.Fatalf("got %v", err)
 	}
-	if Delivers(manifest.Component{Kind: "skill", Sources: []string{"a"}}) || !Delivers(comp("x", "ledger", "a")) || !Delivers(comp("x", "core", "a")) {
+	if Delivers(manifest.Component{Kind: "mcp", Sources: []string{"a"}}) || Delivers(manifest.Component{Kind: "skill"}) ||
+		!Delivers(comp("x", "ledger", "a")) || !Delivers(comp("x", "core", "a")) || !Delivers(comp("x", "skill", "a")) {
 		t.Fatal("kinds")
 	}
 }

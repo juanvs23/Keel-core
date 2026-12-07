@@ -99,7 +99,7 @@ func Delivers(c manifest.Component) bool {
 		return false
 	}
 	_, ok := complements[c.Kind]
-	return ok || c.Kind == "core"
+	return ok || c.Kind == "core" || c.Kind == "skill"
 }
 
 // File is a file the installer keeps: the hub, or a live file created from its
@@ -335,7 +335,24 @@ func Run(o Options, store backup.Store) ([]Row, error) {
 	if err == nil && !o.DryRun {
 		err = changeRecord(o.StateDir, added, nil)
 	}
-	return append(rows, out...), err
+	rows = append(rows, out...)
+	if err != nil {
+		return rows, err
+	}
+	// Skills are plain directories, not files of the backup: they are written
+	// after the connections succeeded, and a failure is reported, never hidden.
+	srows, wrote, serr := installSkills(o)
+	rows = append(rows, srows...)
+	if !o.DryRun && len(wrote) > 0 {
+		lines := make([]string, len(wrote))
+		for i, w := range wrote {
+			lines[i] = recordSkill(w)
+		}
+		if rerr := changeRecord(o.StateDir, lines, nil); serr == nil {
+			serr = rerr
+		}
+	}
+	return rows, serr
 }
 
 func (o Options) connect(d Delivery, w Wanted) (Row, error) {
@@ -503,7 +520,17 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 	if err == nil && !o.DryRun {
 		err = changeRecord(o.StateDir, nil, removed)
 	}
-	return rows, err
+	if err != nil {
+		return rows, err
+	}
+	srows, gone, serr := uninstallSkills(o, rec)
+	rows = append(rows, srows...)
+	if !o.DryRun && len(gone) > 0 {
+		if rerr := changeRecord(o.StateDir, nil, gone); serr == nil {
+			serr = rerr
+		}
+	}
+	return rows, serr
 }
 
 // Recorded says whether the installer connected the harness, from the record.

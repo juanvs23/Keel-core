@@ -30,7 +30,7 @@ Only the first domain has content; the other four are planned and hold no files,
 | Level 1 always-on set | Implemented | `CORE_RULES.md` + persona + feedback ledger, installed by `installer/install.sh`: 1343 words with the templates (`wc -w`), roughly 2.1k tokens; 2987 words with the development machine's live files; `/cost` measurement pending (`P4.5`) |
 | `skills/ai-governance/` content | Implemented | `skills/ai-governance/SKILL.md`, `skills/ai-governance/development-rules.md` (16 rules), `skills/ai-governance/MANIFESTO.md`, 5 templates under `skills/ai-governance/templates/` |
 | `live/FEEDBACK-LEDGER.md` | Implemented | The ledger template; the installer creates the live ledger from it, outside the clone |
-| `persona/PERSONA.template.md` | Partial | Present, but written in Spanish (see Known Issues) |
+| `persona/PERSONA.template.md` | Implemented | In English; the installer creates the live copy from it |
 | `installer/install.sh` | Implemented | Installs the always-on set (`CORE_RULES.md`, persona, feedback ledger, through the pinned `dev-governance-kit` installer), the skills, Context7 and Engram into five harnesses; contract in `installer/README.md`, guarded by `tests/test_installer.py` |
 | `skills/ai-governance/SKILL.md` as a loadable skill | Implemented | Frontmatter follows the Agent Skills open standard (`name`, `description`, `license`, `metadata`); guarded by `tests/test_skill_frontmatter.py` |
 | `agents/` | Empty | Directory exists, no agent definitions |
@@ -61,16 +61,63 @@ Only the first domain has content; the other four are planned and hold no files,
 - Planned: declared in the docs but not implemented in the tree.
 - Skill inventory: the table in `docs/roadmap.md` that declares every skill the core has or plans, with the state of each.
 
+## Glossary
+Proper nouns and project terms the documentation uses. A term that is common English is not listed; the project's own words (global core, persona, feedback ledger, guard, work unit, pinned import) are in the Vocabulary above.
+
+### The Keel ecosystem
+| Term | Meaning |
+|---|---|
+| Keel-core | This repository: the stable core, public under Apache 2.0 |
+| `keel` | The installer's command, a Go binary. The name is provisional |
+| `xms-keel`, `coltman-keel` | Planned downstream repositories (a stable track and a recent-features track). Neither exists yet |
+| gentle-ai | A separate project that inspired this one. It is not part of Keel-core, and Keel-core does not depend on it. Some machines still have its files (for example `.atl/`) |
+| `dev-governance-kit` | The upstream repository that owns the sixteen development rules, which `skills/ai-governance/` imports |
+
+### Agent harnesses
+A harness is the program that runs an AI agent in a terminal or an editor and decides which instruction files it loads. Keel-core connects to five; how each one is reached is in `docs/cli-contract.md`.
+
+| Harness | Command | Notes |
+|---|---|---|
+| Claude Code | `claude` | Anthropic's. The only one of the five that follows an include inside an included file |
+| Codex | `codex` | OpenAI's CLI. It has no include syntax |
+| OpenCode | `opencode` | Loads the files listed in the `instructions` of its JSON config, and follows no include |
+| Pi | `pi` | Reads its instruction files verbatim, with no include syntax |
+| Antigravity CLI | `agy` | Google's. Expands an `@[label](path)` link, not the lines inside the linked file, and reads at most about 24,000 bytes of rules |
+
+### The installed system
+| Term | Meaning |
+|---|---|
+| Hub | `~/.config/keel-core/keel-core.md`: the one file every harness reaches, generated from `CORE_RULES.md` plus a line for each complement |
+| Complement | A live file connected to the hub: the persona and the feedback ledger today |
+| Live file | A file the agent writes while it works. The installer creates it from a template when it is missing and never overwrites it |
+| Managed block | Content between `<!-- governance-kit:ID:begin -->` and `<!-- governance-kit:ID:end -->` in a harness file. The installer owns what is inside and nothing outside it |
+| Import, link | The two include syntaxes: an `@path` line (Claude Code) and an `@[label](path)` line (Antigravity CLI) |
+| Copy, flattened block | For a harness with no include syntax, a managed block that holds the hub with the complements written into it. It goes stale until the installer runs again |
+| Component | One installable piece, declared by a manifest in `components/`. Its kind says how it is delivered: `core`, `persona`, `ledger`, `skill`, `mcp` or `agent` |
+| Doctor | `keel doctor`: a read-only diagnosis of an installation; with `--fix` it runs the repairs it can name |
+| Bench | The tests that run the installer in a container: a clean machine, and the five real harnesses against a fake model endpoint |
+
+### Tools and standards
+| Term | Meaning |
+|---|---|
+| Engram | The persistent memory the core relies on, reached as an MCP server |
+| Context7 | An MCP server that serves current library documentation |
+| CodeGraph | A code-navigation tool named in the stack. Keel-core does not install it |
+| MCP | Model Context Protocol: how an agent reaches a tool server such as Engram or Context7 |
+| Agent Skills | The open standard for a skill's instruction file and its frontmatter, followed by the five harnesses |
+| Profile A, Profile B | The capability profiles of rule 6: A reaches persistent memory (and mirrors to the feedback ledger), B falls back to local files |
+| ODD | Organic-Driven Development: the upstream kit's name for its way of working (explore in proportion to the size of the problem, track substantial work, implement task by task, close with a verified result). Its condensed form is planned (`P3.1`) |
+| E2E | End to end: a test that runs the whole path. Rule 11 says where its evidence goes |
+| Credo | The statement of intent at the top of `CORE_RULES.md`, which every rule answers to |
+| TUI | The text interface of the installer, built with Bubble Tea |
+
 ## Known Issues
 Repository deviations:
 - Guard coverage: the suite has nine guards and they cover the skill contract, the rule set, the documented paths, the declared domains, the named skills, the canonical command, the declared sources, one signature of self-contradiction in prose and the installer contract (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`, `tests/test_canonical_command.py`, `tests/test_declared_sources.py`, `tests/test_semantic_contradiction.py`, `tests/test_installer.py`). No guard checks a hand-written count (guards, words, templates, commits) against the tree, so those numbers can go stale silently. Execution now exists: the workflow runs on every push and pull request, the first public run was green, and `main` requires the `Guard suite` check before merge. Coverage of the planned domains and agents remains future work because those artifacts do not exist yet. Every gap against the credo is registered in `docs/contracts.md` with its slot.
-- The rules step depends on a `dev-governance-kit` commit that is not yet published on its remote (branch `feat/multi-harness-delivery`); until it is, that step fails unless `KEEL_KIT_DIR` points at a local clone. Context7 and Engram are unaffected.
 - The persona and the ledger grow with use, and the Level 1 ceiling counts them: with the development machine's live files the always-on set is 2987 words, above 3k tokens. Not yet decided how the ledger stays within the budget.
 - **No published package:** downstream consumption is not possible yet (`P2.5`). `installer/install.sh` installs into the operator's own harnesses, but `package.json` does not exist and no downstream mechanism is chosen.
-- `persona/PERSONA.template.md` is written in Spanish, against the "Artifact language: English" policy.
 - The rule set is pinned, so local drift is detectable, but the upstream itself is not watched: a change upstream is only picked up when the owner re-imports it, and the diff of that re-import is the record.
-- `.atl/` is untracked and is not listed in `.gitignore`, so it shows up in `git status`.
-- `docs/changelog.md` does not cover every commit: the 2026-11-02 work is compressed into two entries, leaving 10 of its 12 commits without their own entry.
+- `.atl/` is untracked and is not listed in `.gitignore`, so it shows up in `git status`. It is not Keel-core's: it is the skill registry that gentle-ai generates (`gentle-ai skill-registry refresh`, last run 2026-11-14), an index of every skill on the machine with absolute paths. It does something only where a harness is configured by gentle-ai to read it (the default Claude Code profile and Codex on this machine tell the agent to read `.atl/skill-registry.md` when present); the Keel profile does not read it. The repository is public and the file holds the machine's paths, so it should not be committed. Ignoring or tracking it is the operator's decision (`P4.2`).
 - The always-on split is a recorded deviation from upstream. The imported `skills/ai-governance/development-rules.md` and `skills/ai-governance/MANIFESTO.md` say the sixteen rules are always-on, imported into every session, and not a skill. Keel-core instead condenses ten of them into `CORE_RULES.md` (always-on) and serves the full set on demand through the development gate. The upstream text is pinned and left as imported; this deviation is the record.
 
 Environment issues:

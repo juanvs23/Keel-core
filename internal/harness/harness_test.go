@@ -109,3 +109,19 @@ func TestEveryHarnessIsConnectedTheWayItCan(t *testing.T) {
 		}
 	}
 }
+
+func TestSkillsDirsCoverTheFiveWithTwoDirectories(t *testing.T) {
+	dirs := map[string]string{}
+	for _, i := range Detect(env(map[string]string{"CLAUDE_CONFIG_DIR": "/c"}, nil)) {
+		dirs[i.ID] = i.SkillsDir
+	}
+	if dirs["claude-code"] != filepath.Join("/c", "skills") {
+		t.Errorf("Claude Code reads only its own directory, which follows CLAUDE_CONFIG_DIR: %q", dirs["claude-code"])
+	}
+	shared := filepath.Join("/h", ".agents", "skills")
+	for _, id := range []string{"codex", "opencode", "pi", "antigravity"} {
+		if dirs[id] != shared {
+			t.Errorf("%s: %q, want the shared %q", id, dirs[id], shared)
+		}
+	}
+}
