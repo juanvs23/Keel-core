@@ -402,3 +402,49 @@ func TestDoctorFixAsksFirstAndWithoutATerminalRefusesWithoutYes(t *testing.T) {
 		t.Fatal("nothing may change without confirmation")
 	}
 }
+
+func TestSyncRefreshesTheCopiesWithoutTheRepository(t *testing.T) {
+	home, state, _ := installEnv(t)
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sys := func() (harness.Env, error) {
+		return harness.Env{Home: home, Getenv: func(string) string { return "" },
+			LookPath: func(string) (string, error) { return "", os.ErrNotExist },
+			IsDir:    func(p string) bool { i, err := os.Stat(p); return err == nil && i.IsDir() }}, nil
+	}
+	var o, e bytes.Buffer
+	if runInstall([]string{"--root", repo, "--state-dir", state}, &o, &e, sys) != exitOK {
+		t.Fatal(e.String())
+	}
+	ledger := filepath.Join(home, ".config", "keel-core", "live", "FEEDBACK-LEDGER.md")
+	b, _ := os.ReadFile(ledger)
+	os.WriteFile(ledger, append(b, []byte("\nWRITTEN_AFTER_THE_INSTALL\n")...), 0o644)
+	codex := filepath.Join(home, ".codex", "AGENTS.md")
+	if c, _ := os.ReadFile(codex); strings.Contains(string(c), "WRITTEN_AFTER_THE_INSTALL") {
+		t.Fatal("the copy is stale before the sync")
+	}
+	// No --root: the installed system must not need the repository.
+	o.Reset()
+	if code := runSync([]string{"--state-dir", state, "--dry-run"}, &o, &e, sys); code != exitOK || !strings.Contains(o.String(), "would-update") {
+		t.Fatalf("dry run: %d %s %s", code, o.String(), e.String())
+	}
+	if c, _ := os.ReadFile(codex); strings.Contains(string(c), "WRITTEN_AFTER_THE_INSTALL") {
+		t.Fatal("a dry run wrote")
+	}
+	o.Reset()
+	if code := runSync([]string{"--state-dir", state}, &o, &e, sys); code != exitOK || !strings.Contains(o.String(), "updated") {
+		t.Fatalf("%d %s %s", code, o.String(), e.String())
+	}
+	if c, _ := os.ReadFile(codex); !strings.Contains(string(c), "WRITTEN_AFTER_THE_INSTALL") {
+		t.Fatal("sync did not bring the line to Codex")
+	}
+	o.Reset()
+	if code := runSync([]string{"--state-dir", state, "--only", "nope"}, &o, &e, sys); code != exitUsage {
+		t.Fatalf("unknown harness: %d", code)
+	}
+	e.Reset()
+	if code := runSync([]string{"--state-dir", state, "--live-dir", t.TempDir()}, &o, &e, sys); code != exitFailed || !strings.Contains(e.String(), "keel install") {
+		t.Fatalf("with no hub, sync fails and says what to do: %d %s", code, e.String())
+	}
+}

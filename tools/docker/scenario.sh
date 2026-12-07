@@ -52,6 +52,7 @@ sums="$(cd "$HOME" && find . -type f ! -path './.local/state/*' -exec sha256sum 
 k install >/dev/null
 check "a second install changes no file" test "$(cd "$HOME" && find . -type f ! -path './.local/state/*' -exec sha256sum {} + | sort)" = "$sums"
 check "doctor: no findings, exit 0" k doctor
+check "sync with nothing to refresh changes no file (and needs no --root)" bash -c "keel sync >/dev/null 2>&1 && [ \"\$(cd '$HOME' && find . -type f ! -path './.local/state/*' -exec sha256sum {} + | sort)\" = \"$sums\" ]"
 
 sc "2b. the same, then uninstall and restore"
 mkharnesses; printf 'my claude notes\n' > "$HOME/.claude/CLAUDE.md"

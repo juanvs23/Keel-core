@@ -75,9 +75,9 @@ LATER="MARKER_LATER_c0de"
 printf '\n%s\n' "$LATER" >> "$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"
 : > /tmp/mock.log; mock; codexrun; unmock
 check "limit: a ledger line written after the install does not reach Codex" test "$(sent "$LATER")" = 0
-keel install --root "$ROOT" >/dev/null 2>&1
+keel sync >/dev/null 2>&1    # no --root: the installed system does not need the repository
 : > /tmp/mock.log; mock; codexrun; unmock
-check "...and does after keel install refreshes the copy" test "$(sent "$LATER")" -ge 1
+check "...and does after keel sync refreshes the copy" test "$(sent "$LATER")" -ge 1
 
 sc "Pi $(pi --version 2>/dev/null | tail -1)"
 # A custom provider in models.json that speaks the chat-completions protocol.
@@ -96,9 +96,9 @@ check "the operator's own AGENTS.md text still arrives" test "$(sent 'OPERATOR_T
 printf '\n%s\n' "$LATER" >> "$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"
 : > /tmp/mock.log; mock; pirun; unmock
 check "limit: a ledger line written after the install does not reach Pi" test "$(sent "$LATER")" = 0
-keel install --root "$ROOT" >/dev/null 2>&1
+keel sync >/dev/null 2>&1
 : > /tmp/mock.log; mock; pirun; unmock
-check "...and does after keel install refreshes the copy" test "$(sent "$LATER")" -ge 1
+check "...and does after keel sync refreshes the copy" test "$(sent "$LATER")" -ge 1
 
 sc "Antigravity CLI $(agy --version 2>/dev/null | tail -1)"
 # Gemini API key mode (its documentation): a provider in settings.json, the key

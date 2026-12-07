@@ -6,9 +6,9 @@ Keel-core is inspired by gentle-ai and is not part of it. It aims at a much smal
 The credo of the project - the direction every rule serves - is the "The point" section of `CORE_RULES.md`, and it is the only statement of intent in this repository. In practice it means: the rules exist so that bad practice has nowhere to hide, and a failing check is a successful measurement - the defect is fixed, never the check (upstream rule 16).
 
 ## Ecosystem
-- Keel-core: Apache 2.0 modular core, **published publicly** at `https://github.com/juanvs23/Keel-core`. The current work lives on **feat/docs-truth-pass** and awaits the merge decision into `main`.
-- xms-keel: **planned** downstream (stable track). Does not exist yet; license undecided.
-- coltman-keel: **planned** downstream (recent-features track). Does not exist yet; license undecided.
+- Keel-core: Apache 2.0 modular core, **published publicly** at `https://github.com/juanvs23/Keel-core`. The current work lives on **feat/go-installer-skeleton** and awaits the merge into `main`.
+- xms-keel: **planned** fork of the core for another company, identical to it for now. Does not exist yet; license undecided.
+- coltman-keel: **planned** fork of the core, the more advanced version and probably the one for sale, identical to it for now. Does not exist yet; license undecided. Both forks must keep the basics and the way the core works.
 
 ## Domain Structure
 Only the first domain has content; the other four are planned and hold no files, so a fresh checkout does not have their directories.
@@ -43,7 +43,7 @@ Only the first domain has content; the other four are planned and hold no files,
 | Test suite / guards | Partial | `tests/` with nine guards (skill frontmatter, rule-set integrity, documented paths, declared domains, named skills, canonical command, declared sources, semantic contradiction, installer), 57 tests (one skipped unless a real kit clone is given); no lint config |
 | CI workflow | Implemented | `.github/workflows/guards.yml` runs the suite on every push and pull request; the first public run on **feat/docs-truth-pass** was green, and `main` requires the `Guard suite` check to merge |
 | Python toolchain | Implemented | `pyproject.toml` + `uv.lock` + `.python-version`; the canonical command is `bash tools/run-guards.sh` and the only dependency set is declared and locked |
-| Distribution (remote, npm package, harness install) | Partial | Public remote at `https://github.com/juanvs23/Keel-core`, with `main` and **feat/docs-truth-pass** pushed and `main` protected; the installer reaches five harnesses; `package.json` does not exist and downstream consumption has no mechanism yet (`P2.5`) |
+| Distribution (remote, npm package, harness install) | Partial | Public remote at `https://github.com/juanvs23/Keel-core`, with `main` protected, and this branch pushed up to an earlier commit; the installer reaches five harnesses; `package.json` does not exist and downstream forks are forks of this repository (decided 2026-12-07), with no release mechanism yet yet (`P2.5`) |
 
 ## Vocabulary
 - Global core: always active - `CORE_RULES.md`, the persona and the feedback ledger
@@ -55,7 +55,7 @@ Only the first domain has content; the other four are planned and hold no files,
 - Risk: risk line in feature doc
 - Upstream owner: the repository that owns a rule set and decides its content. For `ai-governance`, that is `dev-governance-kit`.
 - Pinned import: content copied from an upstream owner and stored with the sha256 of the copy that was imported, so local drift is detectable and a re-import is visible in the diff.
-- Downstream consumer: a repository that receives the core and integrates it. `xms-keel` and `coltman-keel` are planned downstream consumers; neither exists yet.
+- Downstream fork: a repository that branches from the core for a specific use and must keep the basics and the way the core works. `xms-keel` and `coltman-keel` are the two planned; neither exists yet. The operator decided on 2026-12-07 that they are forks, identical to the core for now.
 - Guard: the check that fails when a contract breaks. A contract without a guard is a registered violation.
 - Work unit: a change that lands as one reviewable unit, with its code, tests and docs together.
 - Planned: declared in the docs but not implemented in the tree.
@@ -69,7 +69,7 @@ Proper nouns and project terms the documentation uses. A term that is common Eng
 |---|---|
 | Keel-core | This repository: the stable core, public under Apache 2.0 |
 | `keel` | The installer's command, a Go binary. The name is provisional |
-| `xms-keel`, `coltman-keel` | Planned downstream repositories (a stable track and a recent-features track). Neither exists yet |
+| `xms-keel`, `coltman-keel` | Planned forks of the core, identical to it for now: `xms-keel` for another company, `coltman-keel` the more advanced version, probably for sale. Neither exists yet |
 | gentle-ai | A separate project that inspired this one. It is not part of Keel-core, and Keel-core does not depend on it. Some machines still have its files (for example `.atl/`) |
 | `dev-governance-kit` | The upstream repository that owns the sixteen development rules, which `skills/ai-governance/` imports |
 
@@ -115,7 +115,7 @@ A harness is the program that runs an AI agent in a terminal or an editor and de
 Repository deviations:
 - Guard coverage: the suite has nine guards and they cover the skill contract, the rule set, the documented paths, the declared domains, the named skills, the canonical command, the declared sources, one signature of self-contradiction in prose and the installer contract (`tests/test_skill_frontmatter.py`, `tests/test_rule_set_integrity.py`, `tests/test_documented_paths.py`, `tests/test_declared_domains.py`, `tests/test_named_skills.py`, `tests/test_canonical_command.py`, `tests/test_declared_sources.py`, `tests/test_semantic_contradiction.py`, `tests/test_installer.py`). No guard checks a hand-written count (guards, words, templates, commits) against the tree, so those numbers can go stale silently. Execution now exists: the workflow runs on every push and pull request, the first public run was green, and `main` requires the `Guard suite` check before merge. Coverage of the planned domains and agents remains future work because those artifacts do not exist yet. Every gap against the credo is registered in `docs/contracts.md` with its slot.
 - The persona and the ledger grow with use, and the Level 1 ceiling counts them: with the development machine's live files the always-on set is 2987 words, above 3k tokens. Not yet decided how the ledger stays within the budget.
-- **No published package:** downstream consumption is not possible yet (`P2.5`). `installer/install.sh` installs into the operator's own harnesses, but `package.json` does not exist and no downstream mechanism is chosen.
+- **No published release:** a downstream repository is a fork of this one (decided 2026-12-07), but there is no release binary with checksums yet (`P2.5`). `installer/install.sh` installs into the operator's own harnesses, but `package.json` does not exist and no downstream mechanism is chosen.
 - The rule set is pinned, so local drift is detectable, but the upstream itself is not watched: a change upstream is only picked up when the owner re-imports it, and the diff of that re-import is the record.
 - `.atl/` is untracked and is not listed in `.gitignore`, so it shows up in `git status`. It is not Keel-core's: it is the skill registry that gentle-ai generates (`gentle-ai skill-registry refresh`, last run 2026-11-14), an index of every skill on the machine with absolute paths. It does something only where a harness is configured by gentle-ai to read it (the default Claude Code profile and Codex on this machine tell the agent to read `.atl/skill-registry.md` when present); the Keel profile does not read it. The repository is public and the file holds the machine's paths, so it should not be committed. Ignoring or tracking it is the operator's decision (`P4.2`).
 - The always-on split is a recorded deviation from upstream. The imported `skills/ai-governance/development-rules.md` and `skills/ai-governance/MANIFESTO.md` say the sixteen rules are always-on, imported into every session, and not a skill. Keel-core instead condenses ten of them into `CORE_RULES.md` (always-on) and serves the full set on demand through the development gate. The upstream text is pinned and left as imported; this deviation is the record.
