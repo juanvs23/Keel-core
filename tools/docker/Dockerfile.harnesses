@@ -21,6 +21,9 @@ RUN npm install -g @anthropic-ai/claude-code
 # --- Codex (npm package named by its README) ---
 RUN npm install -g @openai/codex
 
+# --- Pi (npm package and flag named by its README) ---
+RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+
 COPY tools/docker/warm-opencode.sh /usr/local/bin/warm-opencode.sh
 RUN chmod 0755 /usr/local/bin/warm-opencode.sh
 

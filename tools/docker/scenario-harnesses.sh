@@ -75,5 +75,25 @@ keel install --root "$ROOT" >/dev/null 2>&1
 : > /tmp/mock.log; mock; codexrun; unmock
 check "...and does after keel install refreshes the copy" test "$(sent "$LATER")" -ge 1
 
+sc "Pi $(pi --version 2>/dev/null | tail -1)"
+# A custom provider in models.json that speaks the chat-completions protocol.
+reset; mkdir -p "$HOME/.pi/agent"
+printf '%s' '{"providers":{"mock":{"baseUrl":"http://127.0.0.1:9999/v1","api":"openai-completions","apiKey":"x","models":[{"id":"m"}]}}}' > "$HOME/.pi/agent/models.json"
+printf 'OPERATOR_TEXT_55d1\n' > "$HOME/.pi/agent/AGENTS.md"
+keel install --root "$ROOT" >/dev/null 2>&1; mark; keel install --root "$ROOT" >/dev/null 2>&1
+pirun() { (cd "$HOME/work" && timeout 120 pi -p "say hi" --provider mock --model m >/dev/null 2>&1); }
+mock; pirun; unmock
+check "the request reached the endpoint" test "$(sent '/v1/chat/completions')" -ge 1
+check "the core reaches the model (the block holds the hub)" test "$(sent "$CORE")" -ge 1
+check "the persona reaches the model (inlined in the copy)" test "$(sent "$PERSONA")" -ge 1
+check "the ledger reaches the model (inlined in the copy)" test "$(sent "$LEDGER")" -ge 1
+check "the operator's own AGENTS.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
+printf '\n%s\n' "$LATER" >> "$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"
+: > /tmp/mock.log; mock; pirun; unmock
+check "limit: a ledger line written after the install does not reach Pi" test "$(sent "$LATER")" = 0
+keel install --root "$ROOT" >/dev/null 2>&1
+: > /tmp/mock.log; mock; pirun; unmock
+check "...and does after keel install refreshes the copy" test "$(sent "$LATER")" -ge 1
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]
