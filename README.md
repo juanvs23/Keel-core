@@ -5,9 +5,9 @@ Modular core of skills and tools for multi-harness: Claude Code, OpenCode, Codex
 **The credo** - the direction every rule serves - is in [`CORE_RULES.md`](CORE_RULES.md). It is the only statement of intent in this repository.
 
 **Ecosystem**
-- `Keel-core` — Published publicly at `https://github.com/juanvs23/Keel-core` under Apache 2.0. The current work lives on **feat/docs-truth-pass** and awaits the merge decision into `main`.
-- `xms-keel` — planned downstream (stable track). Does not exist yet.
-- `coltman-keel` — planned downstream (recent-features track). Does not exist yet.
+- `Keel-core` — Published publicly at `https://github.com/juanvs23/Keel-core` under Apache 2.0. The current work lives on **feat/go-installer-skeleton** and awaits the merge into `main`.
+- `xms-keel` — a planned fork of the core for another company; identical to the core for now. Does not exist yet.
+- `coltman-keel` — a planned fork of the core, the more advanced version and probably the one for sale; identical to the core for now. Does not exist yet. Both must keep the basics and the way the core works.
 
 Downstream consumption is not possible today; see [Current state](#current-state) and `docs/roadmap.md`.
 
@@ -85,4 +85,4 @@ Claude Code receives an `@import` of an installed copy of `CORE_RULES.md` (`~/.l
 
 Apache 2.0 for Keel-core (`LICENSE`).
 
-The licenses of the planned downstream repositories (`xms-keel`, `coltman-keel`) are undecided and will be recorded when those repositories exist.
+The licenses of the planned forks (`xms-keel`, `coltman-keel`) are undecided and will be recorded when those repositories exist. The core's Apache 2.0 license allows commercial and closed forks as long as the license and its notices are kept.

@@ -42,6 +42,7 @@ Usage:
   keel harnesses [--json]
   keel install [--root DIR] [--components DIR] [--component ID]... [--only HARNESS,...] [--dry-run] [--state-dir DIR] [--live-dir DIR] [--json]
   keel uninstall [same flags as install]
+  keel sync [--only HARNESS,...] [--dry-run] [--state-dir DIR] [--live-dir DIR] [--json]
   keel restore (--list | latest | ID) [--state-dir DIR] [--dry-run] [--json]
 
 doctor reads and reports; it changes nothing.
@@ -50,7 +51,8 @@ restore --list and --dry-run change nothing; restore latest or ID puts the files
 plan builds a plan without asking anything. tui builds the same plan interactively.
 Neither applies it. install delivers the always-on set (core rules, persona, ledger) to the detected
 harnesses, in one backup operation (keel restore latest undoes it); --dry-run changes nothing.
-uninstall removes only what install recorded; the live persona and ledger are never removed.
+sync refreshes the copies Codex and Pi hold, from the installed hub and the live files (no --root: it
+does not need the repository). uninstall removes only what install recorded; the live persona and ledger are never removed.
 `
 
 // systemEnv is the machine the commands look at; tests replace it so that none
@@ -94,6 +96,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runInstall(args[1:], stdout, stderr, systemEnv)
 	case "uninstall":
 		return runUninstall(args[1:], stdout, stderr, systemEnv)
+	case "sync":
+		return runSync(args[1:], stdout, stderr, systemEnv)
 	case "harnesses":
 		return runHarnesses(args[1:], stdout, stderr, systemEnv)
 	case "restore":
@@ -461,6 +465,56 @@ func runInstall(args []string, stdout, stderr io.Writer, system func() (harness.
 	}
 	rows, err := install.Run(j.opts, j.store)
 	return report(j.json, rows, err, stdout, stderr)
+}
+
+func runSync(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {
+	fs := newFlags("sync", stderr)
+	only := fs.String("only", "", "comma-separated harnesses: claude-code,codex,opencode,pi,antigravity")
+	dry := fs.Bool("dry-run", false, "say what would change and change nothing")
+	stateDir := fs.String("state-dir", "", "state directory (default as for restore)")
+	liveDir := fs.String("live-dir", "", "where the hub and the live files are (default KEEL_LIVE_DIR, else ~/.config/keel-core)")
+	asJSON := fs.Bool("json", false, "print the result as JSON")
+	if fs.Parse(args) != nil || fs.NArg() != 0 {
+		return exitUsage
+	}
+	env, err := system()
+	if err != nil {
+		fmt.Fprintf(stderr, "keel: %v\n", err)
+		return exitFailed
+	}
+	want := map[string]bool{}
+	for _, h := range strings.Split(*only, ",") {
+		if h = strings.TrimSpace(h); h != "" {
+			if !slices.Contains(manifest.Harnesses, h) {
+				fmt.Fprintf(stderr, "keel: --only %q is not one of %v\n", h, manifest.Harnesses)
+				return exitUsage
+			}
+			want[h] = true
+		}
+	}
+	var hs []harness.Info
+	for _, h := range harness.Detect(env) {
+		if h.Detected && (len(want) == 0 || want[h.ID]) {
+			hs = append(hs, h)
+		}
+	}
+	if len(hs) == 0 {
+		fmt.Fprintln(stderr, "keel: no supported harness detected (see keel harnesses); nothing to do")
+		return exitFailed
+	}
+	state := *stateDir
+	if state == "" {
+		if state, err = backup.DefaultStateDir(); err != nil {
+			fmt.Fprintf(stderr, "keel: %v\n", err)
+			return exitFailed
+		}
+	}
+	live := *liveDir
+	if live == "" {
+		live = install.DefaultLiveDir(env)
+	}
+	rows, err := install.Sync(install.Options{Harnesses: hs, LiveDir: live, StateDir: state, Home: env.Home, DryRun: *dry}, backup.Open(state))
+	return report(*asJSON, rows, err, stdout, stderr)
 }
 
 func runUninstall(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {

@@ -59,6 +59,21 @@ var complements = map[string]complement{
 // order is the order complements appear in the hub.
 var order = []string{"persona", "ledger"}
 
+// The part of the hub that connects the complements. `keel sync` finds it again
+// to rebuild a copy without the repository, so the text lives in one place.
+const (
+	complementsHeading = "\n\n## Connected complements\n"
+	complementsIntro   = "Live files written by the agent, read through this file by every harness.\n"
+)
+
+// flatSection is one complement written into a copy of the hub, for a harness
+// that cannot include files. install and sync both build it here, so a copy made
+// by one is recognised as current by the other.
+func flatSection(label, live, text string) string {
+	return fmt.Sprintf("\n\n## %s\n> Copy of the live file %s, refreshed by the Keel-core installer. Write every change to the live file, never to this block.\n\n%s",
+		label, live, strings.TrimSpace(text))
+}
+
 // Row is one line of the report.
 type Row struct {
 	Harness string `json:"harness"`
@@ -209,11 +224,10 @@ func Expected(o Options) (Wanted, error) {
 		}
 		lines = append(lines, "@"+comp.rel)
 		w.Complements = append(w.Complements, Entry{comp.label, deliver.Tilde(live, o.Home, isWindows())})
-		flat += fmt.Sprintf("\n\n## %s\n> Copy of the live file %s, refreshed by the Keel-core installer. Write every change to the live file, never to this block.\n\n%s",
-			comp.label, live, strings.TrimSpace(text))
+		flat += flatSection(comp.label, live, text)
 	}
 	if len(lines) > 0 {
-		hub += "\n\n## Connected complements\nLive files written by the agent, read through this file by every harness.\n" + strings.Join(lines, "\n")
+		hub += complementsHeading + complementsIntro + strings.Join(lines, "\n")
 	}
 	w.HubText, w.Flat = hub+"\n", flat+"\n"
 	w.Files = append([]File{{Path: w.HubPath, Data: []byte(w.HubText)}}, w.Files...)

@@ -10,8 +10,8 @@ The credo of the core - the direction every rule serves - is in [`CORE_RULES.md`
 The system is token-budgeted and multi-harness: AI governance, best practices, security and advanced agents, under a ceiling that keeps the always-on core small.
 
 ## Ecosystem
-- Keel-core: Apache 2.0, published publicly at `https://github.com/juanvs23/Keel-core`. The current work lives on **feat/docs-truth-pass** and awaits the merge decision into `main`.
-- xms-keel, coltman-keel: planned downstreams. Neither exists yet; licenses undecided.
+- Keel-core: Apache 2.0, published publicly at `https://github.com/juanvs23/Keel-core`. The current work lives on **feat/go-installer-skeleton** and awaits the merge into `main`.
+- xms-keel, coltman-keel: planned forks of the core, identical to it for now (xms-keel for another company; coltman-keel the more advanced version, probably for sale). Neither exists yet; licenses undecided.
 
 ## Architecture
 
