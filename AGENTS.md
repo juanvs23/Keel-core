@@ -33,7 +33,6 @@ Planned (no content — git cannot track an empty directory, so a fresh clone do
 
 ## Conventions
 - Conventional commits
-- Skills `gentle-ai-*` are repo-specific; unprefixed skills are portable
 - Skills are loaded BEFORE writing code
 
 ## Delegation

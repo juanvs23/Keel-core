@@ -1,7 +1,7 @@
 # Project Context
 
 ## Purpose
-Keel-core replaces the massive gentle-ai load of ~24k tokens with an on-demand modular system with clear token budget.
+Keel-core is inspired by gentle-ai and is not part of it. It aims at a much smaller always-on load (gentle-ai loads about 24k tokens) through an on-demand modular system with a clear token budget.
 
 The credo of the project - the direction every rule serves - is the "The point" section of `CORE_RULES.md`, and it is the only statement of intent in this repository. In practice it means: the rules exist so that bad practice has nowhere to hide, and a failing check is a successful measurement - the defect is fixed, never the check (upstream rule 16).
 

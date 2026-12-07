@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-06 - Backup package started, and gentle-ai described as an inspiration (P2.12)
+- internal/backup/backup.go: snapshot, list, verify, preview, restore and apply (undo a failed operation) over a central store. Written and vetted, **not tested** and not connected to a `keel restore` command; the work stopped there at the operator's request. docs/cli-contract.md says so
+- docs/context.md: Keel-core is inspired by gentle-ai and is not part of it (it said it replaced it). AGENTS.md: the convention about `gentle-ai-*` skills is removed, since no such skill exists in this repository
+- Next: tests for the backup package (round trip, a tampered copy is refused before anything changes, a restore can be undone, symlinks keep their link, a failed `Apply` leaves the files as they were), then `keel restore` and a doctor check of the backups
+
 ## 2026-12-06 - The canonical command and the CI run the Go tests
 - tools/run-guards.sh: runs `go test ./... -count=1` before the Python guards; a missing Go fails the command with a message, it is never skipped. The CI change was approved by the operator (rule 8)
 - .github/workflows/guards.yml: a step installs Go with `actions/setup-go@v7`, reading the version from go.mod, before the existing steps; nothing else in the workflow changed
