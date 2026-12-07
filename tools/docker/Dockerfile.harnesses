@@ -24,10 +24,22 @@ RUN npm install -g @openai/codex
 # --- Pi (npm package and flag named by its README) ---
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
+# --- Antigravity CLI: Google's own installer, the script pinned by its sha256 ---
+# The script was read before it was pinned (it asks a Google server for a
+# manifest, downloads the binary, checks its sha512 against that manifest, copies
+# it to ~/.local/bin and runs `agy install`). If Google changes it, this build
+# fails: read the new one before updating the hash. It needs curl.
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/agy-install.sh https://antigravity.google/cli/install.sh \
+ && echo "62966c07365423bd4dc209355060744058fb30d60f5323e2d360e39de64e5042  /tmp/agy-install.sh" | sha256sum -c -
+ENV PATH=/home/keel/.local/bin:$PATH
+
 COPY tools/docker/warm-opencode.sh /usr/local/bin/warm-opencode.sh
 RUN chmod 0755 /usr/local/bin/warm-opencode.sh
 
 USER keel
+RUN bash /tmp/agy-install.sh >/dev/null 2>&1 && agy --version
 # OpenCode downloads its provider package on first use: do it now, so a run
 # with no network finds it in the cache.
 RUN /usr/local/bin/warm-opencode.sh

@@ -10,6 +10,12 @@ http.createServer((req, res) => {
   req.on("data", d => body += d);
   req.on("end", () => {
     fs.appendFileSync(log, JSON.stringify({ url: req.url, method: req.method, body }) + "\n");
+    // Gemini API, for the Antigravity CLI (it calls :streamGenerateContent?alt=sse).
+    if (/:(stream)?[gG]enerateContent/.test(req.url)) {
+      const chunk = {candidates:[{content:{role:"model",parts:[{text:"ok"}]},finishReason:"STOP",index:0}],usageMetadata:{promptTokenCount:1,candidatesTokenCount:1,totalTokenCount:2},modelVersion:"m"};
+      if (req.url.includes("alt=sse")) { res.writeHead(200, {"content-type":"text/event-stream"}); return res.end(`data: ${JSON.stringify(chunk)}\n\n`); }
+      res.setHeader("content-type","application/json"); return res.end(JSON.stringify(chunk));
+    }
     // OpenAI Responses API, for Codex.
     if (req.url.startsWith("/v1/responses")) {
       const item = (st, text) => ({type:"message",id:"msg_1",role:"assistant",status:st,content:text?[{type:"output_text",text,annotations:[]}]:[]});

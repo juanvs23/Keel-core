@@ -95,5 +95,27 @@ keel install --root "$ROOT" >/dev/null 2>&1
 : > /tmp/mock.log; mock; pirun; unmock
 check "...and does after keel install refreshes the copy" test "$(sent "$LATER")" -ge 1
 
+sc "Antigravity CLI $(agy --version 2>/dev/null | tail -1)"
+# Gemini API key mode (its documentation): a provider in settings.json, the key
+# in the environment, and a base URL variable for a Gemini-compatible endpoint.
+agyrun() { (cd "$HOME/work" && GEMINI_API_KEY=x GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:9999 timeout 120 agy -p "say hi" >/dev/null 2>&1); }
+agyreset() { reset; mkdir -p "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/config"; printf '{"modelProvider":"gemini"}' > "$HOME/.gemini/antigravity-cli/settings.json"; printf 'OPERATOR_TEXT_55d1\n' > "$HOME/.gemini/config/AGENTS.md"; }
+agyreset
+keel install --root "$ROOT" >/dev/null 2>&1; mark
+mock; agyrun; unmock
+check "the request reached the endpoint" test "$(sent ':streamGenerateContent')" -ge 1
+check "the core reaches the model (the link to the hub is expanded)" test "$(sent "$CORE")" -ge 1
+check "the persona reaches the model (linked by the installer)" test "$(sent "$PERSONA")" -ge 1
+check "the ledger reaches the model (linked by the installer)" test "$(sent "$LEDGER")" -ge 1
+check "the operator's own AGENTS.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
+# Control: the defect found on 2026-12-07. With only the hub linked the persona
+# must NOT arrive; if it does, Antigravity started following nested includes.
+agyreset
+keel install --root "$ROOT" >/dev/null 2>&1; mark
+printf 'OPERATOR_TEXT_55d1\n\n@[keel-core](~/.config/keel-core/keel-core.md)\n' > "$HOME/.gemini/config/AGENTS.md"
+: > /tmp/mock.log; mock; agyrun; unmock
+check "control: with only the hub linked, the core arrives" test "$(sent "$CORE")" -ge 1
+check "control: ...and the persona does not (nested includes are not followed)" test "$(sent "$PERSONA")" = 0
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

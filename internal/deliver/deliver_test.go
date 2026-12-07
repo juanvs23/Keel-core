@@ -299,3 +299,35 @@ func TestAnImportThroughASymlinkResolvesToItsSource(t *testing.T) {
 		t.Fatalf("a link to the source is the source: %v %v", c, err)
 	}
 }
+
+func TestLinkTarget(t *testing.T) {
+	for line, want := range map[string]string{
+		"@[keel-core](~/.config/k/k.md)":  "~/.config/k/k.md",
+		"  @[persona](/a/b.md)  ":         "/a/b.md",
+		"@[label with (parens)](/a/b.md)": "/a/b.md",
+	} {
+		if got, ok := LinkTarget(line); !ok || got != want {
+			t.Errorf("%q: %q %v", line, got, ok)
+		}
+	}
+	for _, line := range []string{"@/a/b.md", "[x](/a)", "@[x](/a) trailing", "@[x]", ""} {
+		if _, ok := LinkTarget(line); ok {
+			t.Errorf("%q is not a link", line)
+		}
+	}
+}
+
+func TestRemoveLinesTakesEveryMatchAndOnlyThose(t *testing.T) {
+	p := target(t, "mine\n\n@[a](/x/1.md)\n\n@[b](/x/2.md)\n\n@[other](/y/3.md)\ntail\n")
+	under := func(l string) bool { t2, ok := LinkTarget(l); return ok && strings.HasPrefix(t2, "/x/") }
+	if c, err := RemoveLines(p, under); !c || err != nil {
+		t.Fatalf("%v %v", c, err)
+	}
+	got, _ := os.ReadFile(p)
+	if strings.Contains(string(got), "/x/") || !strings.Contains(string(got), "@[other](/y/3.md)") || !strings.HasPrefix(string(got), "mine\n") || !strings.HasSuffix(string(got), "tail\n") {
+		t.Fatalf("%q", got)
+	}
+	if c, err := RemoveLines(p, under); c || err != nil {
+		t.Fatal("nothing left to remove must write nothing")
+	}
+}

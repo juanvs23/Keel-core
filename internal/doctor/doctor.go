@@ -162,8 +162,17 @@ func Installation(o install.Options) ([]Finding, error) {
 				present, err = deliver.HasImportOf(d.Target, w.HubPath, o.Home)
 				current = true
 			case "link":
-				present, err = deliver.HasImport(d.Target, d.Value)
 				current = true
+				for i, e := range d.Entries {
+					var in bool
+					if in, err = deliver.HasImport(d.Target, e); err != nil {
+						break
+					}
+					if i == 0 {
+						present = in
+					}
+					current = current && in
+				}
 			case "json":
 				current = true
 				for i, e := range d.Entries {
