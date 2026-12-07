@@ -180,6 +180,7 @@ func Run(o Options, store backup.Store) ([]Row, error) {
 		paths = append(paths, h.Rules)
 	}
 	var out []Row
+	var added []string
 	deliver1 := func() error {
 		for _, h := range o.Harnesses {
 			if err := deliver.CheckNotProtected(h.Rules, h.NeverTouch); err != nil {
@@ -188,6 +189,9 @@ func Run(o Options, store backup.Store) ([]Row, error) {
 			for _, n := range needs {
 				r, err := o.deliverOne(h, n)
 				out = append(out, r)
+				if r.Status == "added" {
+					added = append(added, recordLine(h.ID, n.blockID(h)))
+				}
 				if err != nil {
 					return fmt.Errorf("%s / %s: %w", h.ID, n.it.label, err)
 				}
@@ -201,7 +205,20 @@ func Run(o Options, store backup.Store) ([]Row, error) {
 	} else {
 		err = store.Apply("install", paths, deliver1)
 	}
+	if err == nil && !o.DryRun {
+		// Only what this run created is the installer's to remove later.
+		err = changeRecord(o.StateDir, added, nil)
+	}
 	return append(rows, out...), err
+}
+
+// blockID is the id a harness records for a piece: the pointer's for a harness
+// that imports, the copy's for one that does not.
+func (n need) blockID(h harness.Info) string {
+	if h.Strategy == "import" {
+		return n.it.importID
+	}
+	return n.it.copyID
 }
 
 // write puts a file in the installed copies, only when it differs.
@@ -265,4 +282,75 @@ func (o Options) deliverOne(h harness.Info, n need) (Row, error) {
 		return row, err
 	}
 	return row, nil
+}
+
+// Uninstall removes what Install recorded, and only that: an entry the operator
+// wrote, or one this installer did not add, is kept and said so. Live files and
+// the installed copies stay. Every harness file changes inside one backup
+// operation, like an install.
+func Uninstall(o Options, store backup.Store) ([]Row, error) {
+	copies := filepath.Join(o.StateDir, "copies")
+	rec, err := readRecord(o.StateDir)
+	if err != nil {
+		return nil, err
+	}
+	var needs []need
+	for _, c := range sortByKind(o.Components) {
+		if it, ok := kinds[c.Kind]; ok && len(c.Sources) > 0 {
+			n := need{it: it, pointerAt: filepath.Join(copies, it.pointer)}
+			needs = append(needs, n)
+		}
+	}
+	var paths []string
+	for _, h := range o.Harnesses {
+		paths = append(paths, h.Rules)
+	}
+	var rows []Row
+	var removed []string
+	fn := func() error {
+		for _, h := range o.Harnesses {
+			if err := deliver.CheckNotProtected(h.Rules, h.NeverTouch); err != nil {
+				return fmt.Errorf("%s: %w", h.ID, err)
+			}
+			for _, n := range needs {
+				id := n.blockID(h)
+				row := Row{Harness: h.ID, Item: n.it.label, Detail: h.Rules}
+				line := recordLine(h.ID, id)
+				if !rec[line] {
+					row.Status, row.Detail = "kept", "not added by this installer"
+					rows = append(rows, row)
+					continue
+				}
+				if o.DryRun {
+					row.Status = "would-remove"
+					rows = append(rows, row)
+					continue
+				}
+				var err error
+				if h.Strategy == "import" {
+					_, err = deliver.RemoveImport(h.Rules, n.pointerAt, o.Home)
+				} else {
+					_, err = deliver.RemoveBlock(h.Rules, id)
+				}
+				if err != nil {
+					row.Status = "failed"
+					rows = append(rows, row)
+					return fmt.Errorf("%s / %s: %w", h.ID, n.it.label, err)
+				}
+				row.Status = "removed"
+				rows = append(rows, row)
+				removed = append(removed, line)
+			}
+		}
+		return nil
+	}
+	if o.DryRun || len(paths) == 0 {
+		err = fn()
+	} else {
+		err = store.Apply("uninstall", paths, fn)
+	}
+	if err == nil && !o.DryRun {
+		err = changeRecord(o.StateDir, nil, removed)
+	}
+	return rows, err
 }

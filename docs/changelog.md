@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 - `keel uninstall`, and a defect in the backup ids
+- `keel uninstall`: removes what install recorded, sharing the shell installer's record file and harness names, so each can remove what the other installed. internal/deliver gained `RemoveBlock` and `RemoveImport`, checked against the shell's own removal on 14 cases (golden files from its helper). `kept` for anything the installer did not add. One backup operation, dry run, failure undoes everything
+- Verified across both installers on one HOME: shell install then shell uninstall as the reference; shell install then Go uninstall, Go install then shell uninstall, and Go then Go give the same harness files, copies and live files. The only difference is the record, where Go keeps the shell's skill and Engram lines because it does not own them
+- Defect found by the new tests, in my own `internal/backup`: the snapshot id had second resolution plus two random bytes, so two snapshots in the same second sorted at random and `latest` could return the older one. My backup tests had hidden it with a fake clock that moves a second per call. Fixed: the id carries nanoseconds and is moved past the newest id that exists, so it never goes backwards; a test with a clock that does not move takes 30 snapshots and checks `latest` and the list order each time, and fails against the old code
+- Mutations of the removal found two gaps in my first cases (a remainder of blanks after removing an import, an import that reaches its source through a link); both now have a case. 5 of 5 mutations are detected
+- Not done: skills, Context7, Engram, the legacy notes, `update`
+
 ## 2026-12-07 - `keel install` for the always-on set (P2.16, partial)
 - internal/install, `keel install`, components/feedback-ledger.json: core rules, persona and ledger to the detected harnesses, in one backup operation (a failure undoes every harness; `keel restore latest` undoes a finished run). Delivery by kind: a component of a known kind needs only a manifest
 - Verified against the shell installer: both run on the same HOME with the same starting files, 11 files compared, identical byte for byte, and each recognises the other's result. The first comparison failed for two reasons that were mine and not the installer's: I had used two different HOME paths (the files embed the path), and the Go order followed manifest names (persona before core) while the kit delivers core, persona, ledger; the order is now by kind

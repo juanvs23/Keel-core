@@ -240,3 +240,34 @@ func TestInstallDryRunAndFailures(t *testing.T) {
 		t.Fatalf("unknown component: %d", code)
 	}
 }
+
+func TestUninstallEndToEnd(t *testing.T) {
+	home, state, sys := installEnv(t)
+	claude := filepath.Join(home, ".claude", "CLAUDE.md")
+	if err := os.WriteFile(claude, []byte("mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var o, e bytes.Buffer
+	args := []string{"--root", repo, "--state-dir", state}
+	if runInstall(args, &o, &e, sys) != exitOK {
+		t.Fatal(e.String())
+	}
+	o.Reset()
+	if code := runUninstall(append(args, "--dry-run"), &o, &e, sys); code != exitOK || !strings.Contains(o.String(), "would-remove") {
+		t.Fatalf("dry run: %d %s", code, o.String())
+	}
+	if b, _ := os.ReadFile(claude); string(b) == "mine\n" {
+		t.Fatal("dry run removed something")
+	}
+	o.Reset()
+	if code := runUninstall(args, &o, &e, sys); code != exitOK || !strings.Contains(o.String(), "removed") {
+		t.Fatalf("%d %s %s", code, o.String(), e.String())
+	}
+	if b, _ := os.ReadFile(claude); string(b) != "mine\n" {
+		t.Fatalf("the operator's file must be as it was: %q", b)
+	}
+	o.Reset()
+	if runUninstall(args, &o, &e, sys) != exitOK || strings.Contains(o.String(), "removed") || !strings.Contains(o.String(), "kept") {
+		t.Fatalf("a second uninstall has nothing recorded: %s", o.String())
+	}
+}

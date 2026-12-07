@@ -321,3 +321,28 @@ func TestDefaultStateDirHonoursEnvironment(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotsTakenAtTheSameInstantStayInOrder(t *testing.T) {
+	root := t.TempDir()
+	s := Open(filepath.Join(root, "state"))
+	s.Now = func() time.Time { return time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC) } // a clock that does not move
+	p := filepath.Join(root, "a.md")
+	write(t, p, "x", 0o600)
+	var ids []string
+	for i := 0; i < 30; i++ {
+		snap, err := s.Take("t", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, snap.ID)
+		if l, err := s.Latest(); err != nil || l.ID != snap.ID {
+			t.Fatalf("take %d: latest is %s, the newest is %s", i, l.ID, snap.ID)
+		}
+	}
+	snaps, _ := s.List()
+	for i, sn := range snaps { // newest first
+		if sn.ID != ids[len(ids)-1-i] {
+			t.Fatalf("list position %d is %s, want %s", i, sn.ID, ids[len(ids)-1-i])
+		}
+	}
+}
