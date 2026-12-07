@@ -185,12 +185,14 @@ Every skill the core has or plans. A skill marked `Implemented` exists on disk; 
 
 Work that needs no decision from the operator:
 
-1. **The bench with real harness CLIs.** OpenCode and Claude Code are in (`tools/test-harnesses.sh`). Next, one at a time: Codex, Pi, Antigravity CLI. A CLI that cannot be pointed at a fake endpoint keeps the file-level check, and the documentation says which.
+1. **The bench with real harness CLIs.** OpenCode, Claude Code and Codex are in (`tools/test-harnesses.sh`). Next, one at a time: Pi, Antigravity CLI. A CLI that cannot be pointed at a fake endpoint keeps the file-level check, and the documentation says which.
 2. **P2.16 - the rest of the Go installer.** Skills (a port of what `installer/install.sh` does, with its marker file), `update` (after `P2.5`), release checksums, and a run on macOS and Windows. Context7 and Engram wait for the decision below, because both download or execute something.
 3. **P2.10 - harness file size limits.** Verify the limits in each harness's documentation first (rule 2), then add the check.
 4. **Phase 4 hygiene** (`P4.1`, `P4.6`): a persona template in English, a glossary.
 
 Waiting for the operator:
+
+0. **Copies go stale.** Codex and Pi hold a copy of the hub, so what the agent writes to the live persona or ledger reaches them only after `keel install` runs again (measured in the bench). Decide whether that is acceptable and documented, or whether the installer or a hook refreshes it.
 
 5. **P2.5 - Consumption mechanism**, and how a third-party component is trusted and verified (the delivery is generic on purpose, so a component the operator did not write needs only a manifest; whether it is accepted is the open question).
 6. **Merge decision - the current branch → `main`.** A human decides whether to open a pull request. Until then, `main` still holds the old tree.

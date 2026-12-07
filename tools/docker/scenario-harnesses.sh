@@ -52,5 +52,28 @@ check "the persona reaches the model (the include inside the hub is followed)" t
 check "the ledger reaches the model" test "$(sent "$LEDGER")" -ge 1
 check "the operator's own CLAUDE.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
 
+sc "Codex $(codex --version 2>/dev/null | tail -1)"
+# Codex speaks only the Responses protocol; the fake endpoint answers it.
+reset; mkdir -p "$HOME/.codex"
+printf '%s\n' 'model = "m"' 'model_provider = "mock"' '[model_providers.mock]' 'name = "mock"' 'base_url = "http://127.0.0.1:9999/v1"' 'env_key = "MOCK_KEY"' 'wire_api = "responses"' > "$HOME/.codex/config.toml"
+printf 'OPERATOR_TEXT_55d1\n' > "$HOME/.codex/AGENTS.md"
+keel install --root "$ROOT" >/dev/null 2>&1; mark; keel install --root "$ROOT" >/dev/null 2>&1   # the copy is refreshed to hold the marks
+codexrun() { (cd "$HOME/work" && MOCK_KEY=x timeout 120 codex exec --skip-git-repo-check "say hi" >/dev/null 2>&1); }
+mock; codexrun; unmock
+check "the request reached the endpoint" test "$(sent '/v1/responses')" -ge 1
+check "the core reaches the model (the block holds the hub)" test "$(sent "$CORE")" -ge 1
+check "the persona reaches the model (inlined in the copy)" test "$(sent "$PERSONA")" -ge 1
+check "the ledger reaches the model (inlined in the copy)" test "$(sent "$LEDGER")" -ge 1
+check "the operator's own AGENTS.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
+# The known limit of a copy: what the agent writes to a live file later does not
+# reach this harness until the installer runs again.
+LATER="MARKER_LATER_c0de"
+printf '\n%s\n' "$LATER" >> "$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"
+: > /tmp/mock.log; mock; codexrun; unmock
+check "limit: a ledger line written after the install does not reach Codex" test "$(sent "$LATER")" = 0
+keel install --root "$ROOT" >/dev/null 2>&1
+: > /tmp/mock.log; mock; codexrun; unmock
+check "...and does after keel install refreshes the copy" test "$(sent "$LATER")" -ge 1
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]
