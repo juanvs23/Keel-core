@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# What a real harness loads after `keel install`, read from the request it sends
+# to its model (a fake endpoint that records it). Runs in the image of
+# tools/docker/Dockerfile.harnesses, as an ordinary user, with no network.
+set -u
+ROOT="${KEEL_ROOT:?}"
+PASS=0; FAIL=0
+ok()  { PASS=$((PASS+1)); printf '  ok    %s\n' "$1"; }
+bad() { FAIL=$((FAIL+1)); printf '  FAIL  %s\n' "$1"; }
+check() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$d"; else bad "$d"; fi; }
+sc()  { printf '\n== %s\n' "$1"; }
+
+CORE="Core Rules - Keel-core"          # a line of the core
+PERSONA="MARKER_PERSONA_7f3a"
+LEDGER="MARKER_LEDGER_91c2"
+
+reset() { rm -rf "$HOME/.config" "$HOME/.local/state" "$HOME/work" "$HOME/.claude" "$HOME/.codex" "$HOME/.pi" "$HOME/.gemini"; mkdir -p "$HOME/work"; : > /tmp/mock.log; }
+mark()  { printf '\n%s\n' "$PERSONA" >> "$HOME/.config/keel-core/persona/PERSONA.md"; printf '\n%s\n' "$LEDGER" >> "$HOME/.config/keel-core/live/FEEDBACK-LEDGER.md"; }
+mock()  { MOCK_LOG=/tmp/mock.log node /opt/mock/mock.js & MOCK=$!; sleep 1; }
+unmock(){ kill "$MOCK" 2>/dev/null; wait "$MOCK" 2>/dev/null; }
+sent()  { grep -c -F -- "$1" /tmp/mock.log; }   # requests whose body holds the text
+
+sc "OpenCode $(opencode --version 2>/dev/null)"
+PROVIDER='"provider":{"mock":{"npm":"@ai-sdk/openai-compatible","name":"mock","options":{"baseURL":"http://127.0.0.1:9999/v1","apiKey":"x"},"models":{"m":{"name":"m"}}}},"model":"mock/m"'
+reset; mkdir -p "$HOME/.config/opencode"; printf '{%s}\n' "$PROVIDER" > "$HOME/.config/opencode/opencode.json"
+keel install --root "$ROOT" >/dev/null 2>&1; mark
+check "OpenCode reads the installed config (debug config lists the hub)" bash -c "opencode debug config 2>&1 | grep -q 'keel-core/keel-core.md'"
+mock; (cd "$HOME/work" && timeout 90 opencode run "say hi" >/dev/null 2>&1); unmock
+check "the core reaches the model"    test "$(sent "$CORE")"    -ge 1
+check "the persona reaches the model" test "$(sent "$PERSONA")" -ge 1
+check "the ledger reaches the model"  test "$(sent "$LEDGER")"  -ge 1
+
+# Control: the defect found on 2026-12-07. With only the hub in the list the
+# persona must NOT arrive; if it does, OpenCode started following includes and
+# the installer can go back to a single entry.
+reset; mkdir -p "$HOME/.config/opencode"; printf '{%s}\n' "$PROVIDER" > "$HOME/.config/opencode/opencode.json"
+keel install --root "$ROOT" >/dev/null 2>&1; mark
+printf '{%s,"instructions":["~/.config/keel-core/keel-core.md"]}\n' "$PROVIDER" > "$HOME/.config/opencode/opencode.json"
+mock; (cd "$HOME/work" && timeout 90 opencode run "say hi" >/dev/null 2>&1); unmock
+check "control: with only the hub listed, the core arrives" test "$(sent "$CORE")" -ge 1
+check "control: ...and the persona does not (OpenCode follows no includes)" test "$(sent "$PERSONA")" = 0
+
+printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" = 0 ]
