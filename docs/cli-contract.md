@@ -16,7 +16,7 @@ The core is a single file, `~/.config/keel-core/keel-core.md`, in the operator's
 ```
 
 - **Source:** `CORE_RULES.md` in the repository. The installer generates `~/.config/keel-core/keel-core.md` from it and appends a short connections section that imports the complements by relative path (@persona/PERSONA.md and @live/FEEDBACK-LEDGER.md, written without backticks because they resolve in the installed directory, not in this repository). Relative paths resolve from the importing file, so they hold on every OS.
-- **Adding a complement** is one line in `~/.config/keel-core/keel-core.md`. No harness file changes again.
+- **Adding a complement** is a manifest of a complement kind (`internal/install` lists the kinds). `keel install` regenerates the hub, so a line written into the hub by hand is replaced (the previous hub is kept, see "What is never lost"), and it changes the harness files that cannot follow an include inside an include (every harness but Claude Code).
 - **One block or import per harness** instead of three: install, update and uninstall touch one thing per harness.
 
 The same relative path on every OS, so the import line is the same everywhere: `@~/.config/keel-core/keel-core.md`. The README and the project documentation state this path and say plainly that how `~` and relative imports behave on Windows is not yet verified.
@@ -165,6 +165,22 @@ What exists, so this contract does not read as more than it is. Go module at the
 - Not implemented: Context7 and Engram (the shell installer still does them), `update`, an automatic `sync` (a file watcher or a hook: only if the lag proves to matter), the configuration of the voice reaching the live persona file, release checksums. The shell installer is still the only one that changes a harness.
 - `internal/backup`: tested, wired to `keel restore`, and used by `keel install`, `keel uninstall` and `keel doctor --fix`. It snapshots files into a central store under the state directory (`backups/<id>/`, files only, symlinks followed), restores last file first after verifying hashes and snapshotting the current state, and undoes a failed operation (`Apply`). `keel doctor` checks the backups (below). The central store replaces the sibling `.keel-bak-<stamp>` copies of the shell installer, because `restore --list | latest | <id>` needs the copies of one operation grouped; this is a proposal for the operator to confirm.
 - Tests: `go test ./...`, which `tools/run-guards.sh` runs before the Python guards; the CI installs Go from `go.mod` and runs that script.
+
+## What is never lost
+The operator's persona, ledger and agents are theirs, and no update may cost them. What the installer writes falls in four classes, with a rule each:
+
+| Class | Examples | Rule |
+|---|---|---|
+| The operator's live files | the persona, the feedback ledger | Never written when they exist: every command that writes was run over files with content and an old modification time, and neither the bytes nor the time changed (a test, and a check in the clean-machine bench). Created from a template only when missing, and only if nothing is at the path at the moment of the write (the file is linked into place, so one that appeared a moment earlier is never replaced). Refused when the earlier install read a live file with content elsewhere. Never in a backup, so a restore cannot delete what was written into them, and never removed by uninstall |
+| Generated | the hub, the copies in Codex and Pi | Replaced by every install and sync. They hold no data of the operator's: a line written into the hub by hand is replaced, and the previous hub is kept (below) |
+| Ours, marked | skills (agent files will follow the same rule) | Replaced only where the ownership mark says the installer put it there and the record agrees. A directory without the mark is the operator's and is reported `respected`, never touched, never removed |
+| The operator's own | the rest of every harness file, every other skill, every other agent | Outside the managed block or line the installer owns: never touched (checked byte for byte) |
+
+**A copy before every write.** Before an operation that writes anything (install, sync, uninstall, and so doctor --fix), the live files and the hub are copied to `<state>/live-history/<time>/` when they differ from the newest copy: private (700 and 600), at most 30 kept, one new copy only when something changed. A dry run keeps nothing. If the copy cannot be made, the operation stops before it writes anything. Nothing reads these copies back by itself: a recovery is the operator copying a file, so a copy can never be what overwrites newer work.
+
+**Rules for what is not written yet.** `update` (`P2.14`) never writes a live file. When a new template adds a setting, `doctor` will report the difference, and applying it will be an explicit command that appends what is missing and never rewrites what is there, after the copy above. Agent files (`P3.3`, `P3.10`) carry the ownership mark and are recorded like skills, and an agent file of the operator's with the same name is respected. Each of these must come with a test that runs it over live files and agents with content and checks them byte for byte, as the existing one does for every command.
+
+**What this does not protect**, said plainly: the copies are on the same disk as the originals (they guard against a bad write, not a lost disk), and deleting the state directory deletes them; the agent itself can write something wrong into the ledger, and the copy is what lets that be undone; and text typed inside a managed block, or on the line the installer owns, is replaced.
 
 ## Rollback
 Backups before every write (exists today; the snapshot ids sort by time to the nanosecond and never go backwards, so `latest` is the newest even for two snapshots taken at the same instant). `restore --list | latest | <id>`. A failed install undoes the steps that succeeded, in reverse order. Documented limits: no locking, so an edit made during a run can be overwritten; a restore as a whole is not atomic.

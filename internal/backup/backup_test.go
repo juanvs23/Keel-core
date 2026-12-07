@@ -2,6 +2,7 @@ package backup
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -343,6 +344,38 @@ func TestSnapshotsTakenAtTheSameInstantStayInOrder(t *testing.T) {
 	for i, sn := range snaps { // newest first
 		if sn.ID != ids[len(ids)-1-i] {
 			t.Fatalf("list position %d is %s, want %s", i, sn.ID, ids[len(ids)-1-i])
+		}
+	}
+}
+
+func TestWriteFileNewNeverReplacesWhatIsThere(t *testing.T) {
+	_, w := newStore(t)
+	p := filepath.Join(w, "live.md")
+	if err := WriteFileNew(p, []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, p) != "first" {
+		t.Fatal("not written")
+	}
+	err := WriteFileNew(p, []byte("second"), 0o600)
+	if !errors.Is(err, fs.ErrExist) || read(t, p) != "first" {
+		t.Fatalf("an existing file must be kept and reported: %v %q", err, read(t, p))
+	}
+	ents, _ := os.ReadDir(w)
+	if len(ents) != 1 {
+		t.Fatalf("no temporary file may be left: %d entries", len(ents))
+	}
+	if runtime.GOOS != "windows" {
+		if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %v", fi.Mode().Perm())
+		}
+	}
+	// A path that is a link to a file is also "there".
+	if runtime.GOOS != "windows" {
+		l := filepath.Join(w, "link.md")
+		os.Symlink(p, l)
+		if err := WriteFileNew(l, []byte("third"), 0o600); !errors.Is(err, fs.ErrExist) || read(t, p) != "first" {
+			t.Fatalf("a link to a file is something: %v", err)
 		}
 	}
 }

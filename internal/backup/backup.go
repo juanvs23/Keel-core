@@ -395,3 +395,44 @@ func WriteFileAtomic(path string, data []byte, mode fs.FileMode) error {
 	ok = true
 	return nil
 }
+
+// WriteFileNew writes a file only if nothing is at the path, and says
+// fs.ErrExist if something is. The check and the write are one step: the data is
+// written next to the target and hard-linked into place, which fails if the path
+// exists, so a file that appears between a look and the write is never replaced.
+// A filesystem with no hard links falls back to a look and a rename, which has
+// the window this function exists to close, and says so only by being slower to
+// reason about: such filesystems are not where the installer is meant to run.
+func WriteFileNew(path string, data []byte, mode fs.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".keel-new-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil && runtime.GOOS != "windows" {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Link(name, path); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fs.ErrExist
+		}
+		if _, serr := os.Lstat(path); serr == nil {
+			return fs.ErrExist
+		}
+		return os.Rename(name, path)
+	}
+	return nil
+}

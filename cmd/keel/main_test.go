@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/juanvs23/Keel-core/internal/backup"
 	"github.com/juanvs23/Keel-core/internal/doctor"
@@ -502,5 +503,73 @@ func TestInstallRefusesAnEmptyTemplateOverTheOperatorsLiveFileUnlessTold(t *test
 	}
 	if b, _ := os.ReadFile(elsewhere); string(b) != "my real persona\n" {
 		t.Fatal("the operator's file must never be touched, not even then")
+	}
+}
+
+// The promise: no command ever rewrites a live file that exists. Every command
+// that writes anything is run, in the order an operator would, over a persona and
+// a ledger with content and an old modification time, and neither the bytes nor
+// the time may change: a rewrite with the same bytes would still be a rewrite.
+func TestNoCommandEverRewritesAnExistingLiveFile(t *testing.T) {
+	home, state, _ := installEnv(t)
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sys := func() (harness.Env, error) {
+		return harness.Env{Home: home, Getenv: func(string) string { return "" },
+			LookPath: func(string) (string, error) { return "", os.ErrNotExist },
+			IsDir:    func(p string) bool { i, err := os.Stat(p); return err == nil && i.IsDir() }}, nil
+	}
+	live := filepath.Join(home, ".config", "keel-core")
+	files := map[string]string{
+		filepath.Join(live, "persona", "PERSONA.md"):      "MY PERSONA\nwith evolution entries\n",
+		filepath.Join(live, "live", "FEEDBACK-LEDGER.md"): "MY LEDGER\nwith twelve entries\n",
+	}
+	old := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for p, body := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	intact := func(after string) {
+		t.Helper()
+		for p, body := range files {
+			b, err := os.ReadFile(p)
+			fi, serr := os.Stat(p)
+			if err != nil || serr != nil || string(b) != body || !fi.ModTime().Equal(old) {
+				t.Fatalf("after %s: %s changed (bytes or time): %v %v", after, p, err, serr)
+			}
+		}
+	}
+	var o, e bytes.Buffer
+	base := []string{"--root", repo, "--state-dir", state}
+	step := func(name string, code int) {
+		t.Helper()
+		if code != exitOK {
+			t.Fatalf("%s: exit %d: %s %s", name, code, o.String(), e.String())
+		}
+		intact(name)
+		o.Reset()
+		e.Reset()
+	}
+	step("install --dry-run", runInstall(append(append([]string{}, base...), "--dry-run"), &o, &e, sys))
+	step("install", runInstall(base, &o, &e, sys))
+	step("install again", runInstall(base, &o, &e, sys))
+	step("install --new-live", runInstall(append(append([]string{}, base...), "--new-live"), &o, &e, sys))
+	step("sync --dry-run", runSync([]string{"--state-dir", state, "--dry-run"}, &o, &e, sys))
+	step("sync", runSync([]string{"--state-dir", state}, &o, &e, sys))
+	os.Remove(filepath.Join(live, "keel-core.md")) // something for doctor --fix to repair
+	step("doctor --fix --yes", runDoctor(append(append([]string{}, base...), "--fix", "--yes"), &o, &e, sys))
+	step("uninstall --dry-run", runUninstall(append(append([]string{}, base...), "--dry-run"), &o, &e, sys))
+	step("uninstall", runUninstall(base, &o, &e, sys))
+	step("install after uninstall", runInstall(base, &o, &e, sys))
+	for _, id := range []string{"latest"} {
+		step("restore "+id, run([]string{"restore", id, "--state-dir", state}, &o, &e))
 	}
 }

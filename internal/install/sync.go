@@ -29,8 +29,12 @@ func Sync(o Options, store backup.Store) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
+	kept, err := keepBeforeWriting(o)
+	if err != nil {
+		return nil, err
+	}
 
-	var rows []Row
+	rows := kept
 	var todo []string
 	for _, h := range o.Harnesses {
 		row := Row{Harness: h.ID, Item: label, Detail: h.Rules}
