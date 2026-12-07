@@ -17,7 +17,8 @@ type Info struct {
 	Dir        string `json:"dir"`
 	Rules      string `json:"rules"`                 // the always-on instructions file
 	MCP        string `json:"mcp"`                   // where MCP servers are registered
-	Strategy   string `json:"strategy"`              // "import" or "block": how the rules reach this harness
+	Config     string `json:"config,omitempty"`      // the JSON config that lists instruction files, when the harness is connected that way
+	Strategy   string `json:"strategy"`              // how the hub reaches this harness: import, link, json or block
 	NeverTouch string `json:"never_touch,omitempty"` // a file of the harness reserved for the operator
 	Detected   bool   `json:"detected"`
 	Why        string `json:"why"` // "cli", "dir", "cli and dir" or "not found"
@@ -68,9 +69,9 @@ func Detect(e Env) []Info {
 	infos := []Info{
 		{ID: "claude-code", CLI: "claude", Dir: claudeDir, Rules: j(claudeDir, "CLAUDE.md"), MCP: claudeJSON, Strategy: "import"},
 		{ID: "codex", CLI: "codex", Dir: codex, Rules: j(codex, "AGENTS.md"), MCP: j(codex, "config.toml"), Strategy: "block", NeverTouch: j(codex, "AGENTS.override.md")},
-		{ID: "opencode", CLI: "opencode", Dir: opencode, Rules: j(opencode, "AGENTS.md"), MCP: j(opencode, "opencode.json"), Strategy: "block"},
+		{ID: "opencode", CLI: "opencode", Dir: opencode, Rules: j(opencode, "AGENTS.md"), MCP: j(opencode, "opencode.json"), Config: j(opencode, "opencode.json"), Strategy: "json"},
 		{ID: "pi", CLI: "pi", Dir: pi, Rules: j(pi, "AGENTS.md"), MCP: j(pi, "mcp.json"), Strategy: "block"},
-		{ID: "antigravity", CLI: "agy", Dir: agy, Rules: j(agy, "AGENTS.md"), MCP: j(agy, "mcp_config.json"), Strategy: "block"},
+		{ID: "antigravity", CLI: "agy", Dir: agy, Rules: j(agy, "AGENTS.md"), MCP: j(agy, "mcp_config.json"), Strategy: "link"},
 	}
 	for i := range infos {
 		_, err := e.LookPath(infos[i].CLI)

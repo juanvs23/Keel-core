@@ -22,6 +22,8 @@ func comp(id, kind, src string) manifest.Component {
 	return manifest.Component{ID: id, Kind: kind, Sources: []string{src}, Harnesses: manifest.Harnesses}
 }
 
+// setup: one harness of each way of being connected, with the operator's own
+// content in three of them.
 func setup(t *testing.T) fx {
 	t.Helper()
 	tmp := t.TempDir()
@@ -32,11 +34,14 @@ func setup(t *testing.T) fx {
 		os.WriteFile(p, []byte(body), 0o644)
 	}
 	home := filepath.Join(tmp, "home")
-	claude, codex := filepath.Join(home, ".claude"), filepath.Join(home, ".codex")
-	os.MkdirAll(claude, 0o755)
-	os.MkdirAll(codex, 0o755)
-	os.WriteFile(filepath.Join(claude, "CLAUDE.md"), []byte("mine\n"), 0o600)
+	for _, d := range []string{".claude", ".codex", ".config/opencode", ".gemini/config"} {
+		os.MkdirAll(filepath.Join(home, d), 0o755)
+	}
+	os.WriteFile(filepath.Join(home, ".claude", "CLAUDE.md"), []byte("mine\n"), 0o600)
+	os.WriteFile(filepath.Join(home, ".config/opencode/opencode.json"), []byte(`{"theme":"dark","instructions":["mine.md"]}`), 0o600)
+	os.WriteFile(filepath.Join(home, ".gemini/config/AGENTS.md"), []byte("agy mine\n"), 0o600)
 	state := filepath.Join(tmp, "state")
+	oc := filepath.Join(home, ".config/opencode")
 	return fx{
 		root:  root,
 		store: backup.Open(state),
@@ -44,8 +49,10 @@ func setup(t *testing.T) fx {
 			Root: root, Home: home, StateDir: state, LiveDir: filepath.Join(home, ".config", "keel-core"),
 			Components: []manifest.Component{comp("feedback-ledger", "ledger", "live/L.md"), comp("companion-voice", "persona", "persona/T.md"), comp("core-rules", "core", "CORE_RULES.md")},
 			Harnesses: []harness.Info{
-				{ID: "claude-code", Rules: filepath.Join(claude, "CLAUDE.md"), Strategy: "import"},
-				{ID: "codex", Rules: filepath.Join(codex, "AGENTS.md"), Strategy: "block", NeverTouch: filepath.Join(codex, "AGENTS.override.md")},
+				{ID: "claude-code", Rules: filepath.Join(home, ".claude", "CLAUDE.md"), Strategy: "import"},
+				{ID: "codex", Rules: filepath.Join(home, ".codex", "AGENTS.md"), Strategy: "block", NeverTouch: filepath.Join(home, ".codex", "AGENTS.override.md")},
+				{ID: "opencode", Rules: filepath.Join(oc, "AGENTS.md"), Config: filepath.Join(oc, "opencode.json"), Strategy: "json"},
+				{ID: "antigravity", Rules: filepath.Join(home, ".gemini/config/AGENTS.md"), Strategy: "link"},
 			},
 		},
 	}
@@ -57,6 +64,15 @@ func read(t *testing.T, p string) string {
 	return string(b)
 }
 
+func (f fx) file(id string) string { // the file a harness's connection lives in
+	for _, h := range f.o.Harnesses {
+		if h.ID == id {
+			return target(h)
+		}
+	}
+	return ""
+}
+
 func statuses(rows []Row) map[string]string {
 	m := map[string]string{}
 	for _, r := range rows {
@@ -65,83 +81,145 @@ func statuses(rows []Row) map[string]string {
 	return m
 }
 
-func TestInstallDeliversInTheKitsOrderAndIsIdempotent(t *testing.T) {
+func (f fx) snapshot(ids ...string) string {
+	var s string
+	for _, id := range ids {
+		b, _ := os.ReadFile(f.file(id))
+		s += id + "=" + string(b) + "\x00"
+	}
+	return s
+}
+
+func TestOneHubAndOneConnectionPerHarness(t *testing.T) {
 	f := setup(t)
 	rows, err := Run(f.o, f.store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := statuses(rows); s["claude-code/core"] != "added" || s["codex/ledger"] != "added" || s["live/persona"] != "added" {
-		t.Fatalf("%v", s)
+	s := statuses(rows)
+	for _, id := range []string{"claude-code", "codex", "opencode", "antigravity"} {
+		if s[id+"/keel-core"] != "added" {
+			t.Errorf("%s: %v", id, s)
+		}
 	}
-	claude := read(t, f.o.Harnesses[0].Rules)
-	core, pers, led := strings.Index(claude, "core-rules.md"), strings.Index(claude, "persona-pointer.md"), strings.Index(claude, "ledger-pointer.md")
-	if !strings.HasPrefix(claude, "mine\n") || core < 0 || !(core < pers && pers < led) {
-		t.Fatalf("order or operator text wrong:\n%s", claude)
+	want := "# Core\nrule one\n\n## Connected complements\nLive files written by the agent, read through this file by every harness.\n@persona/PERSONA.md\n@live/FEEDBACK-LEDGER.md\n"
+	if hub := read(t, f.o.HubPath()); hub != want {
+		t.Fatalf("hub:\n%q\nwant\n%q", hub, want)
 	}
-	codex := read(t, f.o.Harnesses[1].Rules)
-	if strings.Index(codex, "keel-core-rules:begin") > strings.Index(codex, "keel-persona-copy:begin") {
-		t.Fatalf("core must come first:\n%s", codex)
+	// Each harness names the hub, and only the hub.
+	if got := read(t, f.file("claude-code")); got != "mine\n\n@~/.config/keel-core/keel-core.md\n" && !strings.Contains(got, "@"+f.o.HubPath()) {
+		t.Fatalf("claude:\n%s", got)
 	}
-	before := read(t, f.o.Harnesses[0].Rules) + codex
-	rows, err = Run(f.o, f.store)
+	if got := read(t, f.file("antigravity")); !strings.Contains(got, "@[keel-core](") || !strings.HasPrefix(got, "agy mine\n") {
+		t.Fatalf("antigravity:\n%s", got)
+	}
+	oc := read(t, f.file("opencode"))
+	if !strings.Contains(oc, `"mine.md"`) || !strings.Contains(oc, `"theme": "dark"`) || !strings.Contains(oc, "~/.config/keel-core/keel-core.md") {
+		t.Fatalf("opencode:\n%s", oc)
+	}
+	codex := read(t, f.file("codex"))
+	if !strings.Contains(codex, "governance-kit:keel-core:begin") || !strings.Contains(codex, "# Persona template") || !strings.Contains(codex, "# Ledger template") {
+		t.Fatalf("codex must hold the hub with the complements inlined:\n%s", codex)
+	}
+	for _, id := range []string{"claude-code", "antigravity", "opencode"} {
+		if strings.Contains(read(t, f.file(id)), "Persona template") {
+			t.Errorf("%s must not carry a complement: it reads them through the hub", id)
+		}
+	}
+}
+
+func TestSecondRunChangesNothing(t *testing.T) {
+	f := setup(t)
+	Run(f.o, f.store)
+	before := f.snapshot("claude-code", "codex", "opencode", "antigravity") + read(t, f.o.HubPath())
+	rows, err := Run(f.o, f.store)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for k, v := range statuses(rows) {
 		if v != "present" {
-			t.Errorf("%s: %s on the second run", k, v)
+			t.Errorf("%s: %s", k, v)
 		}
 	}
-	if read(t, f.o.Harnesses[0].Rules)+read(t, f.o.Harnesses[1].Rules) != before {
+	if f.snapshot("claude-code", "codex", "opencode", "antigravity")+read(t, f.o.HubPath()) != before {
 		t.Fatal("a second run changed files")
 	}
 }
 
-func TestTheCoreComesFromACopyNotFromTheRepository(t *testing.T) {
+func TestAddingAComplementChangesTheHubAndNoHarnessThatImports(t *testing.T) {
 	f := setup(t)
+	f.o.Components = []manifest.Component{comp("core-rules", "core", "CORE_RULES.md"), comp("feedback-ledger", "ledger", "live/L.md")}
 	Run(f.o, f.store)
-	claude := read(t, f.o.Harnesses[0].Rules)
-	if strings.Contains(claude, f.root) {
-		t.Fatalf("a harness must never point at the repository:\n%s", claude)
+	importers := f.snapshot("claude-code", "antigravity", "opencode")
+	if strings.Contains(read(t, f.o.HubPath()), "PERSONA.md") {
+		t.Fatal("no persona yet")
 	}
-	os.WriteFile(filepath.Join(f.root, "CORE_RULES.md"), []byte("# Core\nEDITED\n"), 0o644)
-	if strings.Contains(read(t, filepath.Join(f.o.StateDir, "copies", "core-rules.md")), "EDITED") {
-		t.Fatal("editing the repository must change nothing until the next run")
+	f.o.Components = append(f.o.Components, comp("companion-voice", "persona", "persona/T.md"))
+	rows, err := Run(f.o, f.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(t, f.o.HubPath()), "@persona/PERSONA.md") {
+		t.Fatal("the hub must connect the new complement")
+	}
+	if f.snapshot("claude-code", "antigravity", "opencode") != importers {
+		t.Fatal("a complement added later must not change any harness file that imports the hub")
+	}
+	s := statuses(rows)
+	if s["claude-code/keel-core"] != "present" || s["opencode/keel-core"] != "present" || s["codex/keel-core"] != "updated" {
+		t.Fatalf("only the harness that holds a copy is updated: %v", s)
+	}
+	if !strings.Contains(read(t, f.file("codex")), "# Persona template") {
+		t.Fatal("the copy must carry the new complement")
 	}
 }
 
-func TestAStaleBlockIsUpdated(t *testing.T) {
+func TestTheHubIsGeneratedFromACopyNotFromTheRepositoryLive(t *testing.T) {
 	f := setup(t)
 	Run(f.o, f.store)
-	os.WriteFile(filepath.Join(f.root, "CORE_RULES.md"), []byte("# Core\nrule two\n"), 0o644)
+	os.WriteFile(filepath.Join(f.root, "CORE_RULES.md"), []byte("# Core\nEDITED\n"), 0o644)
+	if strings.Contains(read(t, f.o.HubPath()), "EDITED") {
+		t.Fatal("editing the repository must change nothing until the next run")
+	}
 	rows, _ := Run(f.o, f.store)
-	if s := statuses(rows); s["codex/core"] != "updated" || !strings.Contains(read(t, f.o.Harnesses[1].Rules), "rule two") {
-		t.Fatalf("%v", s)
+	if !strings.Contains(read(t, f.o.HubPath()), "EDITED") || statuses(rows)["hub/keel-core"] != "updated" {
+		t.Fatalf("the next run regenerates the hub: %v", statuses(rows))
+	}
+}
+
+func TestNoHarnessPointsAtTheRepository(t *testing.T) {
+	f := setup(t)
+	Run(f.o, f.store)
+	for _, id := range []string{"claude-code", "codex", "opencode", "antigravity"} {
+		if strings.Contains(read(t, f.file(id)), f.root) {
+			t.Errorf("%s points at the repository", id)
+		}
 	}
 }
 
 func TestDryRunChangesNothingAndSaysWhat(t *testing.T) {
 	f := setup(t)
 	f.o.DryRun = true
+	before := f.snapshot("claude-code", "opencode", "antigravity")
 	rows, err := Run(f.o, f.store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := statuses(rows); s["codex/core"] != "would-add" || s["live/persona"] != "would-add" {
+	s := statuses(rows)
+	if s["codex/keel-core"] != "would-add" || s["hub/keel-core"] != "would-add" || s["live/persona"] != "would-add" {
 		t.Fatalf("%v", s)
 	}
-	if read(t, f.o.Harnesses[0].Rules) != "mine\n" {
+	if f.snapshot("claude-code", "opencode", "antigravity") != before {
 		t.Fatal("dry run touched a harness file")
 	}
-	for _, p := range []string{f.o.Harnesses[1].Rules, f.o.LiveDir, filepath.Join(f.o.StateDir, "copies"), filepath.Join(f.o.StateDir, "backups")} {
+	for _, p := range []string{f.file("codex"), f.o.LiveDir, filepath.Join(f.o.StateDir, "backups"), filepath.Join(f.o.StateDir, "installed")} {
 		if _, err := os.Stat(p); err == nil {
 			t.Fatalf("dry run created %s", p)
 		}
 	}
 }
 
-func TestLiveFilesAreNeverOverwritten(t *testing.T) {
+func TestLiveFilesAreNeverOverwrittenAndReachTheCopy(t *testing.T) {
 	f := setup(t)
 	live := filepath.Join(f.o.LiveDir, "live", "FEEDBACK-LEDGER.md")
 	os.MkdirAll(filepath.Dir(live), 0o755)
@@ -150,54 +228,61 @@ func TestLiveFilesAreNeverOverwritten(t *testing.T) {
 	if read(t, live) != "operator data\n" || statuses(rows)["live/ledger"] != "present" {
 		t.Fatal("the operator's live file must be kept")
 	}
-	if !strings.Contains(read(t, f.o.Harnesses[1].Rules), "operator data") {
-		t.Fatal("the harness copy must carry the live content")
+	if !strings.Contains(read(t, f.file("codex")), "operator data") {
+		t.Fatal("the copy must carry the live content")
 	}
 }
 
 func TestRestoreUndoesTheInstallButKeepsTheLiveFiles(t *testing.T) {
 	f := setup(t)
+	orig := f.snapshot("claude-code", "opencode", "antigravity")
 	if _, err := Run(f.o, f.store); err != nil {
 		t.Fatal(err)
 	}
 	live := filepath.Join(f.o.LiveDir, "live", "FEEDBACK-LEDGER.md")
 	os.WriteFile(live, []byte("written after install\n"), 0o644)
-	if _, err := f.store.Restore(mustLatest(t, f.store)); err != nil {
+	snap, _ := f.store.Latest()
+	if _, err := f.store.Restore(snap.ID); err != nil {
 		t.Fatal(err)
 	}
-	if read(t, f.o.Harnesses[0].Rules) != "mine\n" {
-		t.Fatal("restore must bring back the operator's file")
+	if f.snapshot("claude-code", "opencode", "antigravity") != orig {
+		t.Fatal("restore must bring back the operator's files")
 	}
-	if _, err := os.Stat(f.o.Harnesses[1].Rules); err == nil {
+	if _, err := os.Stat(f.file("codex")); err == nil {
 		t.Fatal("a file the install created must be removed")
 	}
 	if read(t, live) != "written after install\n" {
-		t.Fatal("restore must never touch what the operator wrote into a live file")
+		t.Fatal("restore must never touch a live file")
 	}
-}
-
-func mustLatest(t *testing.T, s backup.Store) string {
-	t.Helper()
-	snap, err := s.Latest()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return snap.ID
 }
 
 func TestAFailureHalfwayUndoesEveryHarness(t *testing.T) {
 	f := setup(t)
-	// Damage the second harness's file: a begin marker with no end.
-	os.WriteFile(f.o.Harnesses[1].Rules, []byte("<!-- governance-kit:keel-core-rules:begin -->\nbroken\n"), 0o600)
+	orig := f.snapshot("claude-code", "opencode", "antigravity")
+	// codex comes after claude in the list and fails: a begin marker with no end.
+	os.WriteFile(f.file("codex"), []byte("<!-- governance-kit:keel-core:begin -->\nbroken\n"), 0o600)
 	_, err := Run(f.o, f.store)
 	if err == nil || !strings.Contains(err.Error(), "undone") {
 		t.Fatalf("want a failure that says it was undone, got %v", err)
 	}
-	if read(t, f.o.Harnesses[0].Rules) != "mine\n" {
-		t.Fatalf("the first harness was changed and not undone:\n%s", read(t, f.o.Harnesses[0].Rules))
+	if f.snapshot("claude-code", "opencode", "antigravity") != orig {
+		t.Fatal("a harness changed before the failure was not undone")
 	}
-	if !strings.HasSuffix(read(t, f.o.Harnesses[1].Rules), "broken\n") {
-		t.Fatal("the damaged file must be as it was")
+	if rec, _ := readRecord(f.o.StateDir); len(rec) != 0 {
+		t.Fatal("a failed run must not record anything")
+	}
+}
+
+func TestOpenCodeConfigThatIsNotStrictJSONIsRefusedAndUntouched(t *testing.T) {
+	f := setup(t)
+	body := "{\n  // my comment\n  \"theme\": \"dark\"\n}\n"
+	os.WriteFile(f.file("opencode"), []byte(body), 0o600)
+	_, err := Run(f.o, f.store)
+	if err == nil || !strings.Contains(err.Error(), "by hand") {
+		t.Fatalf("got %v", err)
+	}
+	if read(t, f.file("opencode")) != body {
+		t.Fatal("a config with comments must never be rewritten")
 	}
 }
 
@@ -215,27 +300,21 @@ func TestAProtectedFileIsRefused(t *testing.T) {
 	}
 }
 
-func TestOnlyTheAlwaysOnKindsAreDelivered(t *testing.T) {
-	if Delivers(manifest.Component{Kind: "skill", Sources: []string{"a"}}) || !Delivers(comp("x", "ledger", "a")) {
-		t.Fatal("kinds")
-	}
+func TestNeedsACoreAndIgnoresOtherKinds(t *testing.T) {
 	f := setup(t)
-	f.o.Components = append(f.o.Components, comp("a-skill", "skill", "CORE_RULES.md"))
-	rows, err := Run(f.o, f.store)
-	if err != nil {
-		t.Fatal(err)
+	f.o.Components = f.o.Components[:2] // no core
+	if _, err := Run(f.o, f.store); err == nil || !strings.Contains(err.Error(), "no core") {
+		t.Fatalf("got %v", err)
 	}
-	for _, r := range rows {
-		if r.Item == "skill" {
-			t.Fatal("a skill is not delivered by this package")
-		}
+	if Delivers(manifest.Component{Kind: "skill", Sources: []string{"a"}}) || !Delivers(comp("x", "ledger", "a")) || !Delivers(comp("x", "core", "a")) {
+		t.Fatal("kinds")
 	}
 }
 
-func TestUninstallRemovesOnlyWhatWasAddedAndKeepsTheRest(t *testing.T) {
+func TestUninstallRemovesOnlyWhatWasAdded(t *testing.T) {
 	f := setup(t)
-	// An entry the operator wrote, equal to one the installer would add: not ours.
-	os.WriteFile(f.o.Harnesses[1].Rules, []byte("codex mine\n"), 0o600)
+	orig := f.snapshot("claude-code", "antigravity")
+	os.WriteFile(f.file("codex"), []byte("codex mine\n"), 0o600)
 	if _, err := Run(f.o, f.store); err != nil {
 		t.Fatal(err)
 	}
@@ -248,78 +327,50 @@ func TestUninstallRemovesOnlyWhatWasAddedAndKeepsTheRest(t *testing.T) {
 			t.Errorf("%s: %s", k, v)
 		}
 	}
-	if got := read(t, f.o.Harnesses[0].Rules); got != "mine\n" {
-		t.Fatalf("claude file: %q", got)
+	// The JSON config keeps its content and its key order; only its whitespace is normalised.
+	if f.snapshot("claude-code", "antigravity") != orig {
+		t.Fatal("the operator's rules files must be as they were")
 	}
-	if got := read(t, f.o.Harnesses[1].Rules); got != "codex mine\n" {
-		t.Fatalf("codex file: %q", got)
+	if oc := read(t, f.file("opencode")); strings.Join(strings.Fields(oc), "") != `{"theme":"dark","instructions":["mine.md"]}` {
+		t.Fatalf("the operator's config must keep its content: %s", oc)
+	}
+	if read(t, f.file("codex")) != "codex mine\n" {
+		t.Fatalf("codex: %q", read(t, f.file("codex")))
 	}
 	if rec, _ := readRecord(f.o.StateDir); len(rec) != 0 {
-		t.Fatalf("the record must be empty: %v", rec)
+		t.Fatalf("record: %v", rec)
 	}
-	// Live files and the installed copies stay.
-	for _, p := range []string{filepath.Join(f.o.LiveDir, "persona", "PERSONA.md"), filepath.Join(f.o.StateDir, "copies", "core-rules.md")} {
+	for _, p := range []string{f.o.HubPath(), filepath.Join(f.o.LiveDir, "persona", "PERSONA.md")} {
 		if _, err := os.Stat(p); err != nil {
 			t.Errorf("%s must stay: %v", p, err)
 		}
 	}
 }
 
-func TestUninstallKeepsWhatItDidNotAdd(t *testing.T) {
+func TestUninstallKeepsWhatItDidNotAddAndDryRunAndUndo(t *testing.T) {
 	f := setup(t)
-	// A block that was there before the installer ran is updated, never recorded.
-	pre := "<!-- governance-kit:keel-core-rules:begin -->\nOLD\n<!-- governance-kit:keel-core-rules:end -->\n"
-	os.WriteFile(f.o.Harnesses[1].Rules, []byte(pre), 0o600)
+	// A connection that was already there before the installer ran is never recorded.
+	os.WriteFile(f.file("claude-code"), []byte("mine\n@"+f.o.HubPath()+"\n"), 0o600)
 	Run(f.o, f.store)
-	rows, err := Uninstall(f.o, f.store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s := statuses(rows); s["codex/core"] != "kept" || s["codex/persona"] != "removed" {
-		t.Fatalf("%v", s)
-	}
-	if !strings.Contains(read(t, f.o.Harnesses[1].Rules), "keel-core-rules:begin") {
-		t.Fatal("a block the installer did not add must stay")
-	}
-}
-
-func TestUninstallWithNoRecordChangesNothing(t *testing.T) {
-	f := setup(t)
-	Run(f.o, f.store)
-	os.Remove(filepath.Join(f.o.StateDir, "installed"))
-	before := read(t, f.o.Harnesses[0].Rules) + read(t, f.o.Harnesses[1].Rules)
-	rows, err := Uninstall(f.o, f.store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range rows {
-		if r.Status != "kept" {
-			t.Errorf("%+v", r)
-		}
-	}
-	if read(t, f.o.Harnesses[0].Rules)+read(t, f.o.Harnesses[1].Rules) != before {
-		t.Fatal("nothing recorded means nothing removed")
-	}
-}
-
-func TestUninstallDryRunAndUndo(t *testing.T) {
-	f := setup(t)
-	Run(f.o, f.store)
-	installed := read(t, f.o.Harnesses[0].Rules)
+	installedState := f.snapshot("codex", "opencode", "antigravity")
 	dry := f.o
 	dry.DryRun = true
 	rows, _ := Uninstall(dry, f.store)
-	if statuses(rows)["claude-code/core"] != "would-remove" || read(t, f.o.Harnesses[0].Rules) != installed {
-		t.Fatal("dry run must only say what it would do")
+	if statuses(rows)["claude-code/keel-core"] != "kept" || statuses(rows)["codex/keel-core"] != "would-remove" || f.snapshot("codex", "opencode", "antigravity") != installedState {
+		t.Fatalf("%v", statuses(rows))
 	}
-	if rec, _ := readRecord(f.o.StateDir); len(rec) == 0 {
-		t.Fatal("dry run must keep the record")
-	}
-	Uninstall(f.o, f.store)
-	if _, err := f.store.Restore(mustLatest(t, f.store)); err != nil {
+	rows, err := Uninstall(f.o, f.store)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if read(t, f.o.Harnesses[0].Rules) != installed {
+	if statuses(rows)["claude-code/keel-core"] != "kept" || !strings.Contains(read(t, f.file("claude-code")), f.o.HubPath()) {
+		t.Fatal("an entry the installer did not add must stay")
+	}
+	snap, _ := f.store.Latest()
+	if _, err := f.store.Restore(snap.ID); err != nil {
+		t.Fatal(err)
+	}
+	if f.snapshot("codex", "opencode", "antigravity") != installedState {
 		t.Fatal("restore must bring the install back")
 	}
 }
@@ -327,15 +378,14 @@ func TestUninstallDryRunAndUndo(t *testing.T) {
 func TestUninstallFailureUndoesEveryHarness(t *testing.T) {
 	f := setup(t)
 	Run(f.o, f.store)
-	installed := read(t, f.o.Harnesses[0].Rules)
-	// Break the second harness: its persona block loses its end marker.
-	b := strings.Replace(read(t, f.o.Harnesses[1].Rules), "<!-- governance-kit:keel-persona-copy:end -->", "", 1)
-	os.WriteFile(f.o.Harnesses[1].Rules, []byte(b), 0o600)
+	installed := f.snapshot("claude-code", "opencode", "antigravity")
+	b := strings.Replace(read(t, f.file("codex")), "<!-- governance-kit:keel-core:end -->", "", 1)
+	os.WriteFile(f.file("codex"), []byte(b), 0o600)
 	if _, err := Uninstall(f.o, f.store); err == nil {
 		t.Fatal("want a failure")
 	}
-	if read(t, f.o.Harnesses[0].Rules) != installed {
-		t.Fatal("the first harness was changed and not undone")
+	if f.snapshot("claude-code", "opencode", "antigravity") != installed {
+		t.Fatal("the first harnesses were changed and not undone")
 	}
 	if rec, _ := readRecord(f.o.StateDir); len(rec) == 0 {
 		t.Fatal("a failed uninstall must keep the record")
@@ -345,14 +395,13 @@ func TestUninstallFailureUndoesEveryHarness(t *testing.T) {
 func TestTheRecordKeepsLinesItDoesNotOwnAndUsesTheShellNames(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "installed"), []byte("skill /x/y\nclaude mcp context7\n"), 0o644)
-	if err := changeRecord(dir, []string{recordLine("claude-code", "keel-core-rules")}, nil); err != nil {
+	if err := changeRecord(dir, []string{recordLine("claude-code", BlockID)}, nil); err != nil {
 		t.Fatal(err)
 	}
-	got := read(t, filepath.Join(dir, "installed"))
-	if got != "skill /x/y\nclaude mcp context7\nclaude kit keel-core-rules\n" {
+	if got := read(t, filepath.Join(dir, "installed")); got != "skill /x/y\nclaude mcp context7\nclaude kit keel-core\n" {
 		t.Fatalf("%q", got)
 	}
-	changeRecord(dir, nil, []string{"claude kit keel-core-rules"})
+	changeRecord(dir, nil, []string{"claude kit keel-core"})
 	if read(t, filepath.Join(dir, "installed")) != "skill /x/y\nclaude mcp context7\n" {
 		t.Fatal("only the removed line may go")
 	}

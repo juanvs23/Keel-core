@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/juanvs23/Keel-core/internal/backup"
@@ -119,93 +118,120 @@ func Backups(stateDir string) []Finding {
 	return out
 }
 
-// Installation compares what the installer should have left in each harness with
-// what is there. It looks only when the installer has added something (the
-// record is not empty): a machine that never installed Keel-core has nothing to
-// diagnose. It reads, never writes.
+// Installation compares what the installer should have left with what is there:
+// the hub, the live files and the connection of each harness. Those checks run
+// only when the installer has connected something (the record is not empty); a
+// machine that never installed Keel-core has nothing to diagnose. The entries of
+// the earlier model (three per harness), a direct import of the repository and
+// the full development rules always-on are reported whenever they are there,
+// because the hub replaces them and they would load the same content twice.
+// It reads, never writes.
 func Installation(o install.Options) ([]Finding, error) {
+	var out []Finding
 	has, err := install.HasRecord(o.StateDir)
-	if err != nil || !has {
-		return nil, err
-	}
-	deliveries, files, err := install.Expected(o)
 	if err != nil {
 		return nil, err
 	}
 	fix := Remedy{Kind: "command", Text: "keel install"}
-	var out []Finding
-	for _, f := range files {
-		cur, rerr := os.ReadFile(f.Path)
-		switch {
-		case f.Live && rerr != nil:
-			out = append(out, Finding{Check: "live-missing", Severity: Warning,
-				Message: f.Path + " is missing, so the harnesses carry a copy of its template", Remedy: fix})
-		case f.Live:
-		case rerr != nil:
-			out = append(out, Finding{Check: "copy-missing", Severity: Blocking,
-				Message: "the installed copy " + f.Path + " is missing", Remedy: fix})
-		case string(cur) != string(f.Data):
-			out = append(out, Finding{Check: "copy-stale", Severity: Warning,
-				Message: "the installed copy " + f.Path + " is out of date with its source", Remedy: fix})
-		}
-	}
-	copies := filepath.Join(o.StateDir, "copies")
-	for _, d := range deliveries {
-		where := d.Harness.ID
-		if d.Import {
-			ok, err := deliver.HasImport(d.Harness.Rules, deliver.ImportLine(d.PointerAt, o.Home, runtime.GOOS == "windows"))
-			if err != nil {
-				return out, fmt.Errorf("%s: %w", where, err)
-			}
-			if rec, _ := install.Recorded(o.StateDir, d); !ok && rec {
-				out = append(out, Finding{Check: "entry-missing", Component: d.Label, Severity: Warning,
-					Message: where + ": " + d.Harness.Rules + " no longer imports the " + d.Label, Remedy: fix})
-			}
-			continue
-		}
-		st, err := deliver.InspectBlock(d.Harness.Rules, d.BlockID, d.BlockText)
+	if has {
+		w, err := install.Expected(o)
 		if err != nil {
-			return out, fmt.Errorf("%s: %w", where, err)
+			return nil, err
 		}
-		switch {
-		case !st.Present:
-			if rec, _ := install.Recorded(o.StateDir, d); rec {
-				out = append(out, Finding{Check: "entry-missing", Component: d.Label, Severity: Warning,
-					Message: where + ": the " + d.Label + " block is gone from " + d.Harness.Rules, Remedy: fix})
+		for _, f := range w.Files {
+			cur, rerr := os.ReadFile(f.Path)
+			switch {
+			case f.Live && rerr != nil:
+				out = append(out, Finding{Check: "live-missing", Severity: Warning,
+					Message: f.Path + " is missing, so the hub connects a file that does not exist", Remedy: fix})
+			case f.Live:
+			case rerr != nil:
+				out = append(out, Finding{Check: "hub-missing", Severity: Blocking,
+					Message: "the hub " + f.Path + " is missing; every harness points at it", Remedy: fix})
+			case string(cur) != string(f.Data):
+				out = append(out, Finding{Check: "hub-stale", Severity: Warning,
+					Message: "the hub " + f.Path + " differs from what the core and its complements generate", Remedy: fix})
 			}
-		case !st.MatchesContent:
-			out = append(out, Finding{Check: "entry-stale", Component: d.Label, Severity: Warning,
-				Message: where + ": the " + d.Label + " block in " + d.Harness.Rules + " differs from what an install would write", Remedy: fix})
+		}
+		for _, d := range w.Deliveries {
+			id := d.Harness.ID
+			rec, _ := install.Recorded(o.StateDir, d.Harness)
+			var present, current bool
+			switch d.Harness.Strategy {
+			case "import":
+				present, err = deliver.HasImportOf(d.Target, w.HubPath, o.Home)
+				current = true
+			case "link":
+				present, err = deliver.HasImport(d.Target, d.Value)
+				current = true
+			case "json":
+				present, err = deliver.HasInList(d.Target, "instructions", d.Value)
+				current = true
+			case "block":
+				var st deliver.BlockStatus
+				st, err = deliver.InspectBlock(d.Target, install.BlockID, d.Flat)
+				present, current = st.Present, st.MatchesContent
+			}
+			if err != nil {
+				return out, fmt.Errorf("%s: %w", id, err)
+			}
+			switch {
+			case !present && rec:
+				out = append(out, Finding{Check: "entry-missing", Component: id, Severity: Warning,
+					Message: id + ": the connection to the hub is gone from " + d.Target, Remedy: fix})
+			case present && !current:
+				out = append(out, Finding{Check: "entry-stale", Component: id, Severity: Warning,
+					Message: id + ": the copy of the hub in " + d.Target + " differs from what an install would write", Remedy: fix})
+			}
 		}
 	}
+
 	for _, h := range o.Harnesses {
+		for _, f := range []string{h.Rules, h.Config} {
+			if f == "" {
+				continue
+			}
+			text, _ := os.ReadFile(f)
+			for _, id := range install.OldBlockIDs {
+				if strings.Contains(string(text), "governance-kit:"+id+":begin") {
+					out = append(out, Finding{Check: "old-entry", Component: h.ID, Severity: Warning,
+						Message: h.ID + ": " + f + " still has the block " + id + " of the earlier model; the hub replaces it",
+						Remedy:  Remedy{Kind: "manual", Text: "Remove the block " + id + " from " + f + "."}})
+				}
+			}
+		}
 		targets, err := deliver.ImportTargets(h.Rules, o.Home)
 		if err != nil {
 			return out, fmt.Errorf("%s: %w", h.ID, err)
 		}
 		for _, t := range targets {
-			// An import into the installed copies that points at nothing.
-			if strings.HasPrefix(t, copies+string(filepath.Separator)) {
+			base := filepath.Base(t)
+			if filepath.Base(filepath.Dir(t)) == "copies" && (base == "core-rules.md" || base == "persona-pointer.md" || base == "ledger-pointer.md") {
+				out = append(out, Finding{Check: "old-entry", Component: h.ID, Severity: Warning,
+					Message: h.ID + ": " + h.Rules + " imports " + t + " (the earlier model); the hub replaces it",
+					Remedy:  Remedy{Kind: "manual", Text: "Remove that import line from " + h.Rules + "."}})
+			}
+			if has && strings.HasPrefix(t, o.LiveDir+string(filepath.Separator)) {
 				if info, err := os.Stat(t); err != nil || !info.Mode().IsRegular() {
-					out = append(out, Finding{Check: "import-broken", Severity: Blocking,
+					out = append(out, Finding{Check: "import-broken", Component: h.ID, Severity: Blocking,
 						Message: h.ID + ": " + h.Rules + " imports " + t + ", which does not exist", Remedy: fix})
 				}
 			}
 		}
 		for _, c := range o.Components {
-			if !install.Delivers(c) {
+			if c.Kind != "core" || len(c.Sources) == 0 {
 				continue
 			}
 			src := filepath.Join(o.Root, filepath.FromSlash(c.Sources[0]))
 			if direct, _ := deliver.HasImportOf(h.Rules, src, o.Home); direct {
-				out = append(out, Finding{Check: "duplicate-entry", Component: c.ID, Severity: Warning,
-					Message: h.ID + ": " + h.Rules + " imports " + src + " directly, so the installed copy loads the same content twice",
-					Remedy:  Remedy{Kind: "manual", Text: "Remove that import line from " + h.Rules + "; the installed copy replaces it."}})
+				out = append(out, Finding{Check: "duplicate-entry", Component: h.ID, Severity: Warning,
+					Message: h.ID + ": " + h.Rules + " imports " + src + " directly, so the same rules load twice once the hub is connected",
+					Remedy:  Remedy{Kind: "manual", Text: "Remove that import line from " + h.Rules + "; the hub replaces it."}})
 			}
 		}
 		b, _ := os.ReadFile(h.Rules)
 		if legacyRules(string(b)) {
-			out = append(out, Finding{Check: "legacy-rules", Severity: Warning,
+			out = append(out, Finding{Check: "legacy-rules", Component: h.ID, Severity: Warning,
 				Message: h.ID + ": " + h.Rules + " loads the full development rules always-on (not installed by Keel-core); they duplicate the on-demand ai-governance skill",
 				Remedy:  Remedy{Kind: "manual", Text: "Remove them from " + h.Rules + " if the skill is enough."}})
 		}

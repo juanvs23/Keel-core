@@ -21,17 +21,20 @@ func installed(t *testing.T) (install.Options, backup.Store) {
 		os.WriteFile(filepath.Join(root, f), []byte(body), 0o644)
 	}
 	home := filepath.Join(tmp, "home")
-	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
-	os.MkdirAll(filepath.Join(home, ".codex"), 0o755)
+	for _, d := range []string{".claude", ".codex", ".config/opencode"} {
+		os.MkdirAll(filepath.Join(home, d), 0o755)
+	}
 	mk := func(id, kind, src string) manifest.Component {
 		return manifest.Component{ID: id, Kind: kind, Sources: []string{src}, Harnesses: manifest.Harnesses}
 	}
+	oc := filepath.Join(home, ".config/opencode")
 	o := install.Options{
 		Root: root, Home: home, StateDir: filepath.Join(tmp, "state"), LiveDir: filepath.Join(home, ".config", "keel-core"),
 		Components: []manifest.Component{mk("core-rules", "core", "CORE_RULES.md"), mk("companion-voice", "persona", "persona/T.md"), mk("feedback-ledger", "ledger", "live/L.md")},
 		Harnesses: []harness.Info{
 			{ID: "claude-code", Rules: filepath.Join(home, ".claude", "CLAUDE.md"), Strategy: "import"},
 			{ID: "codex", Rules: filepath.Join(home, ".codex", "AGENTS.md"), Strategy: "block"},
+			{ID: "opencode", Rules: filepath.Join(oc, "AGENTS.md"), Config: filepath.Join(oc, "opencode.json"), Strategy: "json"},
 		},
 	}
 	store := backup.Open(o.StateDir)
@@ -39,19 +42,6 @@ func installed(t *testing.T) (install.Options, backup.Store) {
 		t.Fatal(err)
 	}
 	return o, store
-}
-
-func byHarness(t *testing.T, o install.Options) map[string]bool {
-	t.Helper()
-	f, err := Installation(o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := map[string]bool{}
-	for _, x := range f {
-		m[x.Check+"@"+strings.SplitN(x.Message, ":", 2)[0]] = true
-	}
-	return m
 }
 
 func checks(t *testing.T, o install.Options) map[string]Severity {
@@ -70,6 +60,21 @@ func checks(t *testing.T, o install.Options) map[string]Severity {
 	return m
 }
 
+// byHarness keys a finding by its check and the harness it names, so two
+// harnesses with the same problem are not taken for one.
+func byHarness(t *testing.T, o install.Options) map[string]bool {
+	t.Helper()
+	f, err := Installation(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := map[string]bool{}
+	for _, x := range f {
+		m[x.Check+"@"+x.Component] = true
+	}
+	return m
+}
+
 func TestAFreshInstallHasNoFindings(t *testing.T) {
 	o, _ := installed(t)
 	if m := checks(t, o); len(m) != 0 {
@@ -81,40 +86,69 @@ func TestNothingToDiagnoseWithoutARecord(t *testing.T) {
 	o, _ := installed(t)
 	os.Remove(filepath.Join(o.StateDir, "installed"))
 	os.Remove(o.Harnesses[0].Rules)
-	os.WriteFile(filepath.Join(o.StateDir, "copies", "core-rules.md"), []byte("x"), 0o644) // would be copy-stale with a record
+	os.WriteFile(o.HubPath(), []byte("x"), 0o644) // would be hub-stale with a record
 	if m := checks(t, o); len(m) != 0 {
-		t.Fatalf("a machine the installer never touched is not diagnosed: %v", m)
+		t.Fatalf("a machine the installer never connected is not diagnosed: %v", m)
 	}
 }
 
-func TestAMissingOrStaleCopy(t *testing.T) {
+func TestAMissingOrStaleHub(t *testing.T) {
 	o, _ := installed(t)
-	core := filepath.Join(o.StateDir, "copies", "core-rules.md")
-	os.WriteFile(core, []byte("edited by hand"), 0o644)
-	if m := checks(t, o); m["copy-stale"] != Warning || len(m) != 1 {
+	os.WriteFile(o.HubPath(), []byte("edited by hand"), 0o644)
+	if m := checks(t, o); m["hub-stale"] != Warning || len(m) != 1 {
 		t.Fatalf("%v", m)
 	}
-	os.Remove(core)
-	if m := checks(t, o); m["copy-missing"] != Blocking || m["import-broken"] != Blocking {
-		t.Fatalf("a missing copy breaks the import that points at it: %v", m)
+	os.Remove(o.HubPath())
+	if m := checks(t, o); m["hub-missing"] != Blocking {
+		t.Fatalf("every harness points at the hub: %v", m)
 	}
 }
 
-func TestAStaleOrMissingBlockAndImport(t *testing.T) {
+func TestALiveFileThatIsGone(t *testing.T) {
+	o, _ := installed(t)
+	os.Remove(filepath.Join(o.LiveDir, "persona", "PERSONA.md"))
+	if m := checks(t, o); m["live-missing"] != Warning {
+		t.Fatalf("%v", m)
+	}
+}
+
+func TestAConnectionThatIsGoneOrStalePerHarness(t *testing.T) {
 	o, _ := installed(t)
 	codex := o.Harnesses[1].Rules
 	b, _ := os.ReadFile(codex)
 	os.WriteFile(codex, []byte(strings.Replace(string(b), "# Core", "# Core, old", 1)), 0o600)
-	if m := checks(t, o); m["entry-stale"] != Warning {
+	if m := byHarness(t, o); !m["entry-stale@codex"] || len(m) != 1 {
 		t.Fatalf("%v", m)
 	}
 	os.WriteFile(codex, nil, 0o600)
 	if m := byHarness(t, o); !m["entry-missing@codex"] || m["entry-missing@claude-code"] {
-		t.Fatalf("a block that is gone, in codex only: %v", m)
+		t.Fatalf("a copy that is gone, in codex only: %v", m)
 	}
 	os.WriteFile(o.Harnesses[0].Rules, []byte("mine\n"), 0o600)
 	if m := byHarness(t, o); !m["entry-missing@claude-code"] {
-		t.Fatalf("an import that is gone, in claude: %v", m)
+		t.Fatalf("an import that is gone: %v", m)
+	}
+	os.WriteFile(o.Harnesses[2].Config, []byte(`{"instructions":["mine.md"]}`), 0o600)
+	if m := byHarness(t, o); !m["entry-missing@opencode"] {
+		t.Fatalf("an instructions entry that is gone: %v", m)
+	}
+}
+
+func TestTheEarlierModelIsReportedEvenWithoutARecord(t *testing.T) {
+	o, _ := installed(t)
+	os.Remove(filepath.Join(o.StateDir, "installed")) // a machine only the earlier model touched
+	claude, codex := o.Harnesses[0].Rules, o.Harnesses[1].Rules
+	os.WriteFile(claude, []byte("@~/.local/state/keel-core/copies/persona-pointer.md\n@/x/state/copies/core-rules.md\n"), 0o600)
+	os.WriteFile(codex, []byte("<!-- governance-kit:keel-persona-copy:begin -->\nx\n<!-- governance-kit:keel-persona-copy:end -->\n"), 0o600)
+	m := byHarness(t, o)
+	if !m["old-entry@claude-code"] || !m["old-entry@codex"] {
+		t.Fatalf("%v", m)
+	}
+	f, _ := Installation(o)
+	for _, x := range f {
+		if x.Check == "old-entry" && x.Remedy.Kind != "manual" {
+			t.Errorf("the installer never removes the earlier entries itself: %+v", x)
+		}
 	}
 }
 
@@ -142,7 +176,7 @@ func TestALegacyBlockIsFoundToo(t *testing.T) {
 
 func TestADamagedHarnessFileIsAnError(t *testing.T) {
 	o, _ := installed(t)
-	os.WriteFile(o.Harnesses[1].Rules, []byte("<!-- governance-kit:keel-core-rules:begin -->\nx\n"), 0o600)
+	os.WriteFile(o.Harnesses[1].Rules, []byte("<!-- governance-kit:keel-core:begin -->\nx\n"), 0o600)
 	if _, err := Installation(o); err == nil {
 		t.Fatal("a begin with no end must be reported, not skipped")
 	}
@@ -150,7 +184,7 @@ func TestADamagedHarnessFileIsAnError(t *testing.T) {
 
 func TestInstallationChangesNothing(t *testing.T) {
 	o, _ := installed(t)
-	os.WriteFile(filepath.Join(o.StateDir, "copies", "core-rules.md"), []byte("x"), 0o644)
+	os.WriteFile(o.HubPath(), []byte("x"), 0o644)
 	snap := func() string {
 		var s string
 		filepath.Walk(filepath.Dir(o.StateDir), func(p string, i os.FileInfo, _ error) error {
