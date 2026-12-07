@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07 - Harness detection in Go
+- internal/harness: a port of the detection in `installer/install.sh` (CLI on `PATH` or configuration directory; the same environment overrides and the same rules and MCP files per harness), with the environment injected so tests never read the machine. `keel harnesses [--json]` prints it
+- Checked against the shell installer on this machine: both find claude, codex (directory only), opencode and pi, and not antigravity. 6 tests, one of which fails if a harness known to the manifests is missing from the detection
+- Not done: `doctor` does not use it yet (a doctor check that needs a harness would fail on a machine with none, so it waits for `install`); `install`, `update`, `doctor --fix`. The Windows and macOS paths are the shell installer's, not verified there
+
 ## 2026-12-07 - `keel doctor` checks the backups (P2.10, partial)
 - internal/doctor: `Backups(stateDir)` reports an incomplete backup directory (`backup-usable`) and a snapshot whose saved copy is missing or altered (`backup-verified`), as warnings with a manual remedy; a store that does not exist is not a finding and doctor never creates it. cmd/keel: `keel doctor --state-dir`; the existing doctor tests now pass a temporary state directory, so they do not read the operator's real backups
 - A mutation that skips the verification fails the tests. Not done from `P2.10`: missing or stale copies, broken imports, duplicate entries and size limits, which need harness detection
