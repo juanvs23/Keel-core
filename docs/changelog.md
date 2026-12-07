@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-07 - `keel doctor` checks the backups (P2.10, partial)
+- internal/doctor: `Backups(stateDir)` reports an incomplete backup directory (`backup-usable`) and a snapshot whose saved copy is missing or altered (`backup-verified`), as warnings with a manual remedy; a store that does not exist is not a finding and doctor never creates it. cmd/keel: `keel doctor --state-dir`; the existing doctor tests now pass a temporary state directory, so they do not read the operator's real backups
+- A mutation that skips the verification fails the tests. Not done from `P2.10`: missing or stale copies, broken imports, duplicate entries and size limits, which need harness detection
+
 ## 2026-12-07 - Backup package tested, and `keel restore` (P2.12)
 - internal/backup/backup_test.go: 16 tests written against the contract: round trip with modes, a file the operation created is removed, a restore can be undone, a tampered or missing copy is refused before anything changes (and creates no snapshot), an incomplete directory is a problem and never a backup, order newest first, path traversal refused, symlinks keep their link, preview changes nothing, `Apply` undoes a failed operation and keeps the snapshot on success
 - Mutations: no hash check, no removal of created files, no snapshot before a restore and no undo in `Apply` each fail a test. Two of my first mutations were invalid (one did not compile, one changed only the message) and were redone. The path-traversal guard has two independent layers (the id must equal its base name, and a snapshot must name itself), so removing one alone is not detected; that is defence in depth, not a gap

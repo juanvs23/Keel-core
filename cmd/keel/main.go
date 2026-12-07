@@ -33,7 +33,7 @@ const (
 const usage = `keel: the Keel-core installer (skeleton, provisional name)
 
 Usage:
-  keel doctor [--root DIR] [--components DIR] [--json]
+  keel doctor [--root DIR] [--components DIR] [--state-dir DIR] [--json]
   keel plan   [--root DIR] [--components DIR] [--component ID]... [--set ID.OPTION=VALUE]... [--out FILE]
   keel tui    [--root DIR] [--components DIR] [--out FILE]
   keel restore (--list | latest | ID) [--state-dir DIR] [--dry-run] [--json]
@@ -99,6 +99,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("doctor", stderr)
 	c.bind(fs)
 	asJSON := fs.Bool("json", false, "print the report as JSON")
+	stateDir := fs.String("state-dir", "", "state directory whose backups are checked (default as for restore)")
 	if fs.Parse(args) != nil {
 		return exitUsage
 	}
@@ -106,6 +107,13 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "keel: %v\n", err)
 		return exitUsage
+	}
+	dir := *stateDir
+	if dir == "" {
+		dir, _ = backup.DefaultStateDir()
+	}
+	if dir != "" {
+		rep.Findings = append(rep.Findings, doctor.Backups(dir)...)
 	}
 	if rep.Findings == nil {
 		rep.Findings = []doctor.Finding{}
