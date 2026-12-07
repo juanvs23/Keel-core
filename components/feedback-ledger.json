@@ -1,0 +1,8 @@
+{
+  "id": "feedback-ledger",
+  "name": "Feedback ledger",
+  "description": "The operator's process corrections and confirmations, one line each, loaded in every session.",
+  "kind": "ledger",
+  "harnesses": ["claude-code", "codex", "opencode", "pi", "antigravity"],
+  "sources": ["live/FEEDBACK-LEDGER.md"]
+}
