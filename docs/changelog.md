@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-07 - Pi in the bench
+- The real Pi 1.8.0 (npm `@earendil-works/pi-coding-agent`, installed with `--ignore-scripts` as its README says; Node 22.19 or newer) runs `pi -p` against the fake endpoint through a `models.json` provider with `api: "openai-completions"`. Core, persona and ledger (inlined in the block) and the operator's AGENTS.md text arrive; the staleness of the copy is the same as Codex's. 25 checks in the harness bench. The version the specification mentions (1.6.0) is older than this one; the bench pins nothing and says the version it ran
+
 ## 2026-12-07 - Codex in the bench
 - The real Codex 0.174.0 (npm `@openai/codex`) runs `codex exec` against the fake endpoint, which now speaks the OpenAI Responses protocol (`/v1/responses`); Codex's own source says `wire_api = "chat"` was removed and only `responses` is accepted. Core, persona and ledger (inlined in the block) and the operator's AGENTS.md text all arrive. 18 checks in the harness bench
 - Measured, not assumed: a copy goes stale. A ledger line written after the install does not reach Codex, and it does after `keel install` runs again. The agent writes the live files, so Codex and Pi (which hold copies) lag behind Claude Code, Antigravity and OpenCode until a refresh; the contract names this (`sync`), and today `keel install` is the refresh. Whether to refresh automatically, or document the lag, is a product decision not taken here
