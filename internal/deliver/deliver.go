@@ -315,3 +315,39 @@ func RemoveImport(file, source, home string) (bool, error) {
 	}
 	return true, write(real, mode, tidy(out, ""))
 }
+
+// HasImportOf says whether the file has an "@path" line that points at source,
+// after expanding "~" and following links, however the path is spelled.
+func HasImportOf(file, source, home string) (bool, error) {
+	_, existing, _, exists, err := readTarget(file)
+	if err != nil || !exists {
+		return false, err
+	}
+	for _, l := range strings.Split(existing, "\n") {
+		if resolves(l, source, home) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ImportTargets lists the paths of the "@path" lines of a file, "~" expanded.
+func ImportTargets(file, home string) ([]string, error) {
+	_, existing, _, exists, err := readTarget(file)
+	if err != nil || !exists {
+		return nil, err
+	}
+	var out []string
+	for _, l := range strings.Split(existing, "\n") {
+		l = strings.TrimSpace(l)
+		if !strings.HasPrefix(l, "@") || len(l) == 1 {
+			continue
+		}
+		p := l[1:]
+		if p == "~" || strings.HasPrefix(p, "~/") {
+			p = filepath.Join(home, p[1:])
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}

@@ -271,3 +271,29 @@ func TestUninstallEndToEnd(t *testing.T) {
 		t.Fatalf("a second uninstall has nothing recorded: %s", o.String())
 	}
 }
+
+func TestDoctorDiagnosesAnInstallation(t *testing.T) {
+	home, state, sys := installEnv(t)
+	var o, e bytes.Buffer
+	if runInstall([]string{"--root", repo, "--state-dir", state, "--live-dir", filepath.Join(home, "live")}, &o, &e, sys) != exitOK {
+		t.Fatal(e.String())
+	}
+	doc := func() (int, string) {
+		o.Reset()
+		code := runDoctor([]string{"--root", repo, "--state-dir", state, "--live-dir", filepath.Join(home, "live")}, &o, &e, sys)
+		return code, o.String()
+	}
+	if code, out := doc(); code != exitOK || !strings.Contains(out, "no findings") {
+		t.Fatalf("a fresh install is healthy: %d %s", code, out)
+	}
+	if err := os.WriteFile(filepath.Join(state, "copies", "core-rules.md"), []byte("hand edited"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := doc(); code != exitOK || !strings.Contains(out, "copy-stale") || !strings.Contains(out, "remedy (command): keel install") {
+		t.Fatalf("%d %s", code, out)
+	}
+	os.Remove(filepath.Join(state, "copies", "core-rules.md"))
+	if code, out := doc(); code != exitFailed || !strings.Contains(out, "import-broken") {
+		t.Fatalf("a broken import blocks: %d %s", code, out)
+	}
+}
