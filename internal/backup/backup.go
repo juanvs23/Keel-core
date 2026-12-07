@@ -141,13 +141,27 @@ func (s Store) Take(reason string, paths ...string) (Snapshot, error) {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return Snapshot{}, err
 	}
+	// The id sorts by time, so "latest" is the newest. Two snapshots at the same
+	// instant, or a clock that went back, must still sort in the order taken: the
+	// time is moved past the newest id already there.
+	const stamp = "20060102-150405.000000000"
+	at := s.Now().UTC()
+	if names, err := os.ReadDir(s.Dir); err == nil {
+		for _, e := range names {
+			if len(e.Name()) >= len(stamp) {
+				if t, err := time.Parse(stamp, e.Name()[:len(stamp)]); err == nil && !at.After(t) {
+					at = t.Add(time.Nanosecond)
+				}
+			}
+		}
+	}
 	var id, dir string
 	for try := 0; ; try++ {
 		var r [2]byte
 		if _, err := rand.Read(r[:]); err != nil {
 			return Snapshot{}, err
 		}
-		id = s.Now().UTC().Format("20060102-150405") + "-" + hex.EncodeToString(r[:])
+		id = at.Format(stamp) + "-" + hex.EncodeToString(r[:])
 		dir = filepath.Join(s.Dir, id)
 		err := os.Mkdir(dir, 0o700)
 		if err == nil {

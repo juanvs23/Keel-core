@@ -236,3 +236,82 @@ func real(p string) string {
 	}
 	return filepath.Clean(p)
 }
+
+// RemoveBlock takes the managed block for id out of the file and keeps every
+// other byte, as the shell installer's removal does: the newline that followed
+// the block goes with it, and a run of blank lines left before it shrinks to one
+// line break. It reports whether the file was written.
+func RemoveBlock(file, id string) (bool, error) {
+	real, existing, mode, exists, err := readTarget(file)
+	if err != nil || !exists {
+		return false, err
+	}
+	sp, err := find(existing, begin(id), end(id))
+	if err != nil || sp == nil {
+		return false, err
+	}
+	return true, write(real, mode, tidy(existing[:sp.start], existing[sp.end:]))
+}
+
+func tidy(before, after string) string {
+	after = strings.TrimPrefix(after, "\n")
+	for strings.HasSuffix(before, "\n\n") {
+		before = before[:len(before)-1]
+	}
+	return before + after
+}
+
+// resolves reports whether an "@path" line points at source, expanding "~" and
+// following links.
+func resolves(line, source, home string) bool {
+	line = strings.TrimSpace(line)
+	if !strings.HasPrefix(line, "@") {
+		return false
+	}
+	p := line[1:]
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		p = filepath.Join(home, p[1:])
+	}
+	return real(p) == real(source)
+}
+
+// RemoveImport takes the first "@path" line that resolves to source out of the
+// file, with the one blank line the installer put beside it, and writes nothing
+// when there is none. It reports whether the file was written.
+func RemoveImport(file, source, home string) (bool, error) {
+	real, existing, mode, exists, err := readTarget(file)
+	if err != nil || !exists {
+		return false, err
+	}
+	lines := strings.SplitAfter(existing, "\n")
+	if lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	i := -1
+	for k, l := range lines {
+		if resolves(l, source, home) {
+			i = k
+			break
+		}
+	}
+	if i < 0 {
+		return false, nil
+	}
+	drop := map[int]bool{i: true}
+	if i > 0 && strings.TrimSpace(lines[i-1]) == "" {
+		drop[i-1] = true
+	} else if i+1 < len(lines) && strings.TrimSpace(lines[i+1]) == "" {
+		drop[i+1] = true
+	}
+	var b strings.Builder
+	for k, l := range lines {
+		if !drop[k] {
+			b.WriteString(l)
+		}
+	}
+	out := b.String()
+	if strings.TrimSpace(out) == "" {
+		out = ""
+	}
+	return true, write(real, mode, tidy(out, ""))
+}

@@ -231,3 +231,129 @@ func TestOnlyTheAlwaysOnKindsAreDelivered(t *testing.T) {
 		}
 	}
 }
+
+func TestUninstallRemovesOnlyWhatWasAddedAndKeepsTheRest(t *testing.T) {
+	f := setup(t)
+	// An entry the operator wrote, equal to one the installer would add: not ours.
+	os.WriteFile(f.o.Harnesses[1].Rules, []byte("codex mine\n"), 0o600)
+	if _, err := Run(f.o, f.store); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := Uninstall(f.o, f.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range statuses(rows) {
+		if v != "removed" {
+			t.Errorf("%s: %s", k, v)
+		}
+	}
+	if got := read(t, f.o.Harnesses[0].Rules); got != "mine\n" {
+		t.Fatalf("claude file: %q", got)
+	}
+	if got := read(t, f.o.Harnesses[1].Rules); got != "codex mine\n" {
+		t.Fatalf("codex file: %q", got)
+	}
+	if rec, _ := readRecord(f.o.StateDir); len(rec) != 0 {
+		t.Fatalf("the record must be empty: %v", rec)
+	}
+	// Live files and the installed copies stay.
+	for _, p := range []string{filepath.Join(f.o.LiveDir, "persona", "PERSONA.md"), filepath.Join(f.o.StateDir, "copies", "core-rules.md")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s must stay: %v", p, err)
+		}
+	}
+}
+
+func TestUninstallKeepsWhatItDidNotAdd(t *testing.T) {
+	f := setup(t)
+	// A block that was there before the installer ran is updated, never recorded.
+	pre := "<!-- governance-kit:keel-core-rules:begin -->\nOLD\n<!-- governance-kit:keel-core-rules:end -->\n"
+	os.WriteFile(f.o.Harnesses[1].Rules, []byte(pre), 0o600)
+	Run(f.o, f.store)
+	rows, err := Uninstall(f.o, f.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := statuses(rows); s["codex/core"] != "kept" || s["codex/persona"] != "removed" {
+		t.Fatalf("%v", s)
+	}
+	if !strings.Contains(read(t, f.o.Harnesses[1].Rules), "keel-core-rules:begin") {
+		t.Fatal("a block the installer did not add must stay")
+	}
+}
+
+func TestUninstallWithNoRecordChangesNothing(t *testing.T) {
+	f := setup(t)
+	Run(f.o, f.store)
+	os.Remove(filepath.Join(f.o.StateDir, "installed"))
+	before := read(t, f.o.Harnesses[0].Rules) + read(t, f.o.Harnesses[1].Rules)
+	rows, err := Uninstall(f.o, f.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Status != "kept" {
+			t.Errorf("%+v", r)
+		}
+	}
+	if read(t, f.o.Harnesses[0].Rules)+read(t, f.o.Harnesses[1].Rules) != before {
+		t.Fatal("nothing recorded means nothing removed")
+	}
+}
+
+func TestUninstallDryRunAndUndo(t *testing.T) {
+	f := setup(t)
+	Run(f.o, f.store)
+	installed := read(t, f.o.Harnesses[0].Rules)
+	dry := f.o
+	dry.DryRun = true
+	rows, _ := Uninstall(dry, f.store)
+	if statuses(rows)["claude-code/core"] != "would-remove" || read(t, f.o.Harnesses[0].Rules) != installed {
+		t.Fatal("dry run must only say what it would do")
+	}
+	if rec, _ := readRecord(f.o.StateDir); len(rec) == 0 {
+		t.Fatal("dry run must keep the record")
+	}
+	Uninstall(f.o, f.store)
+	if _, err := f.store.Restore(mustLatest(t, f.store)); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, f.o.Harnesses[0].Rules) != installed {
+		t.Fatal("restore must bring the install back")
+	}
+}
+
+func TestUninstallFailureUndoesEveryHarness(t *testing.T) {
+	f := setup(t)
+	Run(f.o, f.store)
+	installed := read(t, f.o.Harnesses[0].Rules)
+	// Break the second harness: its persona block loses its end marker.
+	b := strings.Replace(read(t, f.o.Harnesses[1].Rules), "<!-- governance-kit:keel-persona-copy:end -->", "", 1)
+	os.WriteFile(f.o.Harnesses[1].Rules, []byte(b), 0o600)
+	if _, err := Uninstall(f.o, f.store); err == nil {
+		t.Fatal("want a failure")
+	}
+	if read(t, f.o.Harnesses[0].Rules) != installed {
+		t.Fatal("the first harness was changed and not undone")
+	}
+	if rec, _ := readRecord(f.o.StateDir); len(rec) == 0 {
+		t.Fatal("a failed uninstall must keep the record")
+	}
+}
+
+func TestTheRecordKeepsLinesItDoesNotOwnAndUsesTheShellNames(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "installed"), []byte("skill /x/y\nclaude mcp context7\n"), 0o644)
+	if err := changeRecord(dir, []string{recordLine("claude-code", "keel-core-rules")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, filepath.Join(dir, "installed"))
+	if got != "skill /x/y\nclaude mcp context7\nclaude kit keel-core-rules\n" {
+		t.Fatalf("%q", got)
+	}
+	changeRecord(dir, nil, []string{"claude kit keel-core-rules"})
+	if read(t, filepath.Join(dir, "installed")) != "skill /x/y\nclaude mcp context7\n" {
+		t.Fatal("only the removed line may go")
+	}
+}

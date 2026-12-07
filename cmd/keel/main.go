@@ -41,6 +41,7 @@ Usage:
   keel tui    [--root DIR] [--components DIR] [--out FILE]
   keel harnesses [--json]
   keel install [--root DIR] [--components DIR] [--component ID]... [--only HARNESS,...] [--dry-run] [--state-dir DIR] [--live-dir DIR] [--json]
+  keel uninstall [same flags as install]
   keel restore (--list | latest | ID) [--state-dir DIR] [--dry-run] [--json]
 
 doctor reads and reports; it changes nothing.
@@ -49,6 +50,7 @@ restore --list and --dry-run change nothing; restore latest or ID puts the files
 plan builds a plan without asking anything. tui builds the same plan interactively.
 Neither applies it. install delivers the always-on set (core rules, persona, ledger) to the detected
 harnesses, in one backup operation (keel restore latest undoes it); --dry-run changes nothing.
+uninstall removes only what install recorded; the live persona and ledger are never removed.
 `
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
@@ -86,6 +88,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runTUI(args[1:], stdout, stderr)
 	case "install":
 		return runInstall(args[1:], stdout, stderr, harness.System)
+	case "uninstall":
+		return runUninstall(args[1:], stdout, stderr, harness.System)
 	case "harnesses":
 		return runHarnesses(args[1:], stdout, stderr, harness.System)
 	case "restore":
@@ -226,23 +230,34 @@ func runTUI(args []string, stdout, stderr io.Writer) int {
 	return emit(p, *out, stdout, stderr)
 }
 
-func runInstall(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {
+// job is what install and uninstall resolve from their flags.
+type job struct {
+	opts  install.Options
+	store backup.Store
+	json  bool
+}
+
+func prepare(name string, args []string, stderr io.Writer, system func() (harness.Env, error)) (job, bool, int) {
 	var c common
 	var ids multi
-	fs := newFlags("install", stderr)
+	fs := newFlags(name, stderr)
 	c.bind(fs)
-	fs.Var(&ids, "component", "component to install (repeatable); default: every component of the always-on set")
+	fs.Var(&ids, "component", "component to act on (repeatable); default: every component of the always-on set")
 	only := fs.String("only", "", "comma-separated harnesses: claude-code,codex,opencode,pi,antigravity")
 	dry := fs.Bool("dry-run", false, "say what would change and change nothing")
 	stateDir := fs.String("state-dir", "", "state directory (default as for restore)")
 	liveDir := fs.String("live-dir", "", "where the live persona and ledger are (default KEEL_LIVE_DIR, else ~/.config/keel-core)")
 	asJSON := fs.Bool("json", false, "print the result as JSON")
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
-		return exitUsage
+		return job{}, false, exitUsage
+	}
+	fail := func(code int, format string, a ...any) (job, bool, int) {
+		fmt.Fprintf(stderr, "keel: "+format+"\n", a...)
+		return job{}, false, code
 	}
 	comps, ok := loadComponents(c, stderr)
 	if !ok {
-		return exitUsage
+		return job{}, false, exitUsage
 	}
 	if len(ids) == 0 {
 		for _, comp := range comps {
@@ -253,8 +268,7 @@ func runInstall(args []string, stdout, stderr io.Writer, system func() (harness.
 	}
 	p, err := plan.Build(comps, ids, nil)
 	if err != nil {
-		fmt.Fprintf(stderr, "keel: %v\n", err)
-		return exitUsage
+		return fail(exitUsage, "%v", err)
 	}
 	var chosen []manifest.Component
 	for _, comp := range comps {
@@ -264,51 +278,54 @@ func runInstall(args []string, stdout, stderr io.Writer, system func() (harness.
 	}
 	env, err := system()
 	if err != nil {
-		fmt.Fprintf(stderr, "keel: %v\n", err)
-		return exitFailed
+		return fail(exitFailed, "%v", err)
 	}
-	var hs []harness.Info
 	want := map[string]bool{}
 	for _, h := range strings.Split(*only, ",") {
 		if h = strings.TrimSpace(h); h != "" {
 			if !slices.Contains(manifest.Harnesses, h) {
-				fmt.Fprintf(stderr, "keel: --only %q is not one of %v\n", h, manifest.Harnesses)
-				return exitUsage
+				return fail(exitUsage, "--only %q is not one of %v", h, manifest.Harnesses)
 			}
 			want[h] = true
 		}
 	}
+	var hs []harness.Info
 	for _, h := range harness.Detect(env) {
 		if h.Detected && (len(want) == 0 || want[h.ID]) {
 			hs = append(hs, h)
 		}
 	}
 	if len(hs) == 0 {
-		fmt.Fprintln(stderr, "keel: no supported harness detected (see keel harnesses); nothing installed")
-		return exitFailed
+		return fail(exitFailed, "no supported harness detected (see keel harnesses); nothing to do")
 	}
 	state := *stateDir
 	if state == "" {
 		if state, err = backup.DefaultStateDir(); err != nil {
-			fmt.Fprintf(stderr, "keel: %v\n", err)
-			return exitFailed
+			return fail(exitFailed, "%v", err)
 		}
 	}
 	live := *liveDir
 	if live == "" {
 		live = install.DefaultLiveDir(env)
 	}
-	rows, err := install.Run(install.Options{
-		Root: c.root, Components: chosen, Harnesses: hs, LiveDir: live, StateDir: state, Home: env.Home, DryRun: *dry,
-	}, backup.Open(state))
-	if *asJSON {
+	return job{
+		opts: install.Options{
+			Root: c.root, Components: chosen, Harnesses: hs, LiveDir: live, StateDir: state, Home: env.Home, DryRun: *dry,
+		},
+		store: backup.Open(state),
+		json:  *asJSON,
+	}, true, exitOK
+}
+
+func report(asJSON bool, rows []install.Row, err error, stdout, stderr io.Writer) int {
+	if asJSON {
 		if rows == nil {
 			rows = []install.Row{}
 		}
 		writeJSON(stdout, rows)
 	} else {
 		for _, r := range rows {
-			fmt.Fprintf(stdout, "  %-12s %-10s %-12s %s\n", r.Harness, r.Item, r.Status, r.Detail)
+			fmt.Fprintf(stdout, "  %-12s %-10s %-13s %s\n", r.Harness, r.Item, r.Status, r.Detail)
 		}
 	}
 	if err != nil {
@@ -316,6 +333,24 @@ func runInstall(args []string, stdout, stderr io.Writer, system func() (harness.
 		return exitFailed
 	}
 	return exitOK
+}
+
+func runInstall(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {
+	j, ok, code := prepare("install", args, stderr, system)
+	if !ok {
+		return code
+	}
+	rows, err := install.Run(j.opts, j.store)
+	return report(j.json, rows, err, stdout, stderr)
+}
+
+func runUninstall(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {
+	j, ok, code := prepare("uninstall", args, stderr, system)
+	if !ok {
+		return code
+	}
+	rows, err := install.Uninstall(j.opts, j.store)
+	return report(j.json, rows, err, stdout, stderr)
 }
 
 func runHarnesses(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {
