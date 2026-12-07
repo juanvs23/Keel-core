@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/juanvs23/Keel-core/internal/backup"
+	"github.com/juanvs23/Keel-core/internal/doctor"
 	"github.com/juanvs23/Keel-core/internal/harness"
 )
 
@@ -295,5 +296,102 @@ func TestDoctorDiagnosesAnInstallation(t *testing.T) {
 	os.Remove(filepath.Join(state, "copies", "core-rules.md"))
 	if code, out := doc(); code != exitFailed || !strings.Contains(out, "import-broken") {
 		t.Fatalf("a broken import blocks: %d %s", code, out)
+	}
+}
+
+func TestDoctorFixRepairsWithABackupAndDoesNothingWhenHealthy(t *testing.T) {
+	home, state, sys := installEnv(t)
+	live := filepath.Join(home, "live")
+	var o, e bytes.Buffer
+	if runInstall([]string{"--root", repo, "--state-dir", state, "--live-dir", live}, &o, &e, sys) != exitOK {
+		t.Fatal(e.String())
+	}
+	count := func() int { s, _ := backup.Open(state).List(); return len(s) }
+	base := []string{"--root", repo, "--state-dir", state, "--live-dir", live, "--fix", "--yes"}
+
+	n := count()
+	o.Reset()
+	if code := runDoctor(base, &o, &e, sys); code != exitOK || strings.Contains(o.String(), "ran:") || count() != n {
+		t.Fatalf("a healthy installation must not be touched: %d %s (backups %d -> %d)", code, o.String(), n, count())
+	}
+
+	core := filepath.Join(state, "copies", "core-rules.md")
+	os.Remove(core) // a blocking finding: the import points at nothing
+	o.Reset()
+	if code := runDoctor(base, &o, &e, sys); code != exitOK || !strings.Contains(o.String(), "ran: keel install") || !strings.Contains(o.String(), "no findings") {
+		t.Fatalf("%d %s %s", code, o.String(), e.String())
+	}
+	if _, err := os.Stat(core); err != nil {
+		t.Fatalf("the copy must be back: %v", err)
+	}
+	if count() != n+1 {
+		t.Fatalf("the repair must take one backup: %d -> %d", n, count())
+	}
+	// JSON says what was applied.
+	os.WriteFile(core, []byte("hand edited"), 0o644)
+	o.Reset()
+	runDoctor(append(base, "--json"), &o, &e, sys)
+	var rep struct {
+		Applied  []string
+		Findings []any
+	}
+	if json.Unmarshal(o.Bytes(), &rep) != nil || len(rep.Applied) != 1 || len(rep.Findings) != 0 {
+		t.Fatalf("%s", o.String())
+	}
+}
+
+func TestDoctorFixLeavesWhatItCannotRepair(t *testing.T) {
+	home, state, sys := installEnv(t)
+	live := filepath.Join(home, "live")
+	var o, e bytes.Buffer
+	runInstall([]string{"--root", repo, "--state-dir", state, "--live-dir", live}, &o, &e, sys)
+	claude := filepath.Join(home, ".claude", "CLAUDE.md")
+	b, _ := os.ReadFile(claude)
+	// A direct import of the repository: the remedy is manual, so --fix must not touch it.
+	direct := append(b, []byte("@"+filepath.Join(repo, "CORE_RULES.md")+"\n")...)
+	os.WriteFile(claude, direct, 0o600)
+	o.Reset()
+	code := runDoctor([]string{"--root", repo, "--state-dir", state, "--live-dir", live, "--fix", "--yes"}, &o, &e, sys)
+	if code != exitOK || strings.Contains(o.String(), "ran:") || !strings.Contains(o.String(), "duplicate-entry") {
+		t.Fatalf("%d %s", code, o.String())
+	}
+	if got, _ := os.ReadFile(claude); string(got) != string(direct) {
+		t.Fatal("a finding with a manual remedy must not be changed")
+	}
+}
+
+func TestOnlyKnownCommandsAreRepairable(t *testing.T) {
+	mk := func(kind, text string) doctor.Finding {
+		return doctor.Finding{Remedy: doctor.Remedy{Kind: kind, Text: text}}
+	}
+	for _, c := range []struct {
+		kind, text string
+		want       bool
+	}{
+		{"command", "keel install", true},
+		{"command", "rm -rf ~", false}, // a remedy text never makes doctor run something it was not built to
+		{"command", "keel uninstall", false},
+		{"manual", "keel install", false},
+	} {
+		if got := repairable(mk(c.kind, c.text)); got != c.want {
+			t.Errorf("%s %q: %v", c.kind, c.text, got)
+		}
+	}
+}
+
+func TestDoctorFixAsksFirstAndWithoutATerminalRefusesWithoutYes(t *testing.T) {
+	home, state, sys := installEnv(t)
+	live := filepath.Join(home, "live")
+	var o, e bytes.Buffer
+	runInstall([]string{"--root", repo, "--state-dir", state, "--live-dir", live}, &o, &e, sys)
+	core := filepath.Join(state, "copies", "core-rules.md")
+	os.Remove(core)
+	o.Reset()
+	code := runDoctor([]string{"--root", repo, "--state-dir", state, "--live-dir", live, "--fix"}, &o, &e, sys)
+	if code != exitNotSaved || !strings.Contains(e.String(), "repair plan: keel install") || !strings.Contains(e.String(), "--yes") {
+		t.Fatalf("%d %s %s", code, o.String(), e.String())
+	}
+	if _, err := os.Stat(core); err == nil {
+		t.Fatal("nothing may change without confirmation")
 	}
 }

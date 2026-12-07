@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07 - `keel doctor --fix` (P2.11)
+- `keel doctor --fix [--yes]` shows the repair plan on stderr and asks first (the contract says so; my first version ran at once, which I corrected before committing): on a terminal it prompts, without one it exits 3 unless `--yes` is passed. It runs the `command` remedies of the findings, only those on a fixed list (today `keel install`), then checks again and reports what it ran. A healthy installation is untouched and takes no backup; a `manual` remedy is never run; a failed repair is undone and reported. Tests: repair of a deleted copy and of a hand-edited one with exactly one backup, nothing done when healthy, a duplicate entry (manual) left alone, and the list of repairable commands tested directly (`rm -rf ~` and `keel uninstall` are refused)
+- Two layers guard the same thing (the remedy must be a `command`, and it must be on the list), so removing either one alone is not detected by an end-to-end test; the list was extracted to `repairable` and tested directly, because it protects a case that cannot occur today
+- Not done: `doctor --fix` cannot yet repair a damaged backup or a manifest (they have `manual` remedies on purpose), skills, Context7, Engram, `update`
+
 ## 2026-12-07 - `keel doctor` checks the installation (P2.10, partial)
 - internal/doctor `Installation`: compares what an install would leave with what is on disk. Blocking: `copy-missing`, `import-broken`, `installation-unreadable`. Warning: `copy-stale`, `entry-stale`, `entry-missing`, `live-missing`, `duplicate-entry`, `legacy-rules` (the last two port the notes of the shell installer). It looks only when the record shows an install, and it writes nothing (a test compares every file before and after). Remedies are typed: `command` (`keel install`) or `manual`
 - To avoid two copies of the logic, `install.Run` was split into "work out what is wanted" and "write it"; `doctor` reuses the first. No test changed
