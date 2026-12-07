@@ -471,3 +471,36 @@ func TestDoctorFindsADirectImportOfTheRepositoryWhateverTheRootIsWrittenAs(t *te
 		}
 	}
 }
+
+func TestInstallRefusesAnEmptyTemplateOverTheOperatorsLiveFileUnlessTold(t *testing.T) {
+	home, state, sys := installEnv(t)
+	elsewhere := filepath.Join(t.TempDir(), "PERSONA.md")
+	if err := os.WriteFile(elsewhere, []byte("my real persona\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(state, "copies"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pointer := "> Live file: " + elsewhere + ", loaded below. Write every change to it.\n"
+	if err := os.WriteFile(filepath.Join(state, "copies", "persona-pointer.md"), []byte(pointer), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var o, e bytes.Buffer
+	args := []string{"--root", repo, "--state-dir", state}
+	for _, extra := range [][]string{{"--dry-run"}, {}} {
+		e.Reset()
+		if code := runInstall(append(append([]string{}, args...), extra...), &o, &e, sys); code != exitFailed || !strings.Contains(e.String(), elsewhere) || !strings.Contains(e.String(), "--new-live") {
+			t.Fatalf("%v: %d %s", extra, code, e.String())
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config", "keel-core")); err == nil {
+		t.Fatal("a refused install must create nothing")
+	}
+	e.Reset()
+	if code := runInstall(append(args, "--new-live"), &o, &e, sys); code != exitOK {
+		t.Fatalf("--new-live is the explicit way out: %d %s", code, e.String())
+	}
+	if b, _ := os.ReadFile(elsewhere); string(b) != "my real persona\n" {
+		t.Fatal("the operator's file must never be touched, not even then")
+	}
+}

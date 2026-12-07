@@ -115,5 +115,21 @@ k uninstall >/dev/null
 check "uninstall leaves the operator's skill" test "$(cat "$HOME/.agents/skills/ai-governance/SKILL.md")" = "MY OWN SKILL"
 check "doctor does not judge the operator's skill" bash -c "keel doctor --root '$ROOT' | grep -vq skill-"
 
+sc "8. an empty template never replaces the live files the earlier install read"
+mkharnesses; mkdir -p "$HOME/shared/persona" "$HOME/.local/state/keel-core/copies"
+printf 'MY REAL PERSONA, WITH ENTRIES\n' > "$HOME/shared/persona/PERSONA.md"
+printf '> Live file: %s, loaded below. Write every change to it.\n\n@%s\n' "$HOME/shared/persona/PERSONA.md" "$HOME/shared/persona/PERSONA.md" > "$HOME/.local/state/keel-core/copies/persona-pointer.md"
+before="$(tree)"
+out="$(k install --dry-run)"; rc=$?
+check "a dry run already refuses, with exit 1" test "$rc" = 1
+check "and names the file that has content and the way out" bash -c "printf '%s' '$out' | grep -q 'shared/persona/PERSONA.md' && printf '%s' '$out' | grep -q -- '--new-live'"
+out="$(k install)"; rc=$?
+check "the real install refuses too" test "$rc" = 1
+check "and writes nothing: no hub, no live files, no harness entry" test "$(tree)" = "$before"
+KEEL_LIVE_DIR="$HOME/shared" k install >/dev/null; rc=$?
+check "pointing KEEL_LIVE_DIR at the real files is accepted" test "$rc" = 0
+check "and the persona the harnesses get is the operator's, not a template" has "$HOME/.codex/AGENTS.md" "MY REAL PERSONA, WITH ENTRIES"
+check "the operator's file is as it was" test "$(cat "$HOME/shared/persona/PERSONA.md")" = "MY REAL PERSONA, WITH ENTRIES"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

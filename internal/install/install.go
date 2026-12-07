@@ -45,15 +45,16 @@ const (
 // A complement is a live file the hub connects: it is written by the agent and
 // read by every harness through the hub.
 type complement struct {
-	label string
-	rel   string // path under the config directory, with "/"
+	label   string
+	rel     string // path under the config directory, with "/"
+	pointer string // the file the earlier model wrote under copies/, which names the live file it read
 }
 
 // complements says which kinds of component are connected to the hub. A
 // component of a listed kind needs only a manifest; a new kind is one row here.
 var complements = map[string]complement{
-	"persona": {"persona", "persona/PERSONA.md"},
-	"ledger":  {"ledger", "live/FEEDBACK-LEDGER.md"},
+	"persona": {"persona", "persona/PERSONA.md", "persona-pointer.md"},
+	"ledger":  {"ledger", "live/FEEDBACK-LEDGER.md", "ledger-pointer.md"},
 }
 
 // order is the order complements appear in the hub.
@@ -91,6 +92,9 @@ type Options struct {
 	StateDir   string               // where backups and the record are kept
 	Home       string
 	DryRun     bool
+	// NewLive allows creating a live file from its template even when the earlier
+	// install read a live file with content from somewhere else.
+	NewLive bool
 }
 
 // DefaultLiveDir is KEEL_LIVE_DIR, else $XDG_CONFIG_HOME/keel-core, else ~/.config/keel-core.
@@ -212,6 +216,10 @@ func Expected(o Options) (Wanted, error) {
 			return w, err
 		}
 		if !exists {
+			if other := earlierLive(o.StateDir, comp.pointer, live); other != "" && !o.NewLive {
+				return w, fmt.Errorf("the earlier install read your %s from %s, which has content; creating an empty one from the template at %s would replace it for every harness. Point KEEL_LIVE_DIR (or --live-dir) at its directory, or link %s to it, or pass --new-live to start from the template anyway",
+					comp.label, other, live, live)
+			}
 			tpl, err := os.ReadFile(filepath.Join(o.Root, filepath.FromSlash(c.Sources[0])))
 			if err != nil {
 				return w, fmt.Errorf("%s: cannot read its source %s: %w", c.ID, c.Sources[0], err)
@@ -579,4 +587,30 @@ func expandHome(p, home string) string {
 func underDir(p, dir string) bool {
 	p, dir = filepath.Clean(p), filepath.Clean(dir)
 	return p == dir || strings.HasPrefix(p, dir+string(filepath.Separator))
+}
+
+// earlierLive is the live file the earlier model read, when that file exists, has
+// content and is not the one this install would use. The earlier model wrote a
+// pointer under copies/ whose first line names it ("> Live file: <path>, loaded
+// below."), so the installer can tell that the operator already has one and must
+// not replace it with an empty template.
+func earlierLive(stateDir, pointer, want string) string {
+	b, err := os.ReadFile(filepath.Join(stateDir, "copies", pointer))
+	if err != nil {
+		return ""
+	}
+	first, _, _ := strings.Cut(string(b), "\n")
+	_, rest, found := strings.Cut(first, "Live file: ")
+	if !found {
+		return ""
+	}
+	path, _, _ := strings.Cut(rest, ", loaded below")
+	path = strings.TrimSpace(path)
+	if path == "" || filepath.Clean(path) == filepath.Clean(want) {
+		return ""
+	}
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+		return ""
+	}
+	return path
 }
