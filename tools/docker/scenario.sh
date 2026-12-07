@@ -130,6 +130,15 @@ KEEL_LIVE_DIR="$HOME/shared" k install >/dev/null; rc=$?
 check "pointing KEEL_LIVE_DIR at the real files is accepted" test "$rc" = 0
 check "and the persona the harnesses get is the operator's, not a template" has "$HOME/.codex/AGENTS.md" "MY REAL PERSONA, WITH ENTRIES"
 check "the operator's file is as it was" test "$(cat "$HOME/shared/persona/PERSONA.md")" = "MY REAL PERSONA, WITH ENTRIES"
+# Whatever happens next, the operator's live files are kept before anything writes, and no command rewrites them.
+ID0="$(stat -c %Y "$HOME/shared/persona/PERSONA.md")"
+printf '\nAN ENTRY THE AGENT WROTE\n' >> "$HOME/shared/persona/PERSONA.md"
+KEEL_LIVE_DIR="$HOME/shared" k install >/dev/null
+check "a copy of the live files is kept before an operation writes: the entry is in it" bash -c "grep -rq 'AN ENTRY THE AGENT WROTE' '$HOME/.local/state/keel-core/live-history'"
+check "the copies are private (every directory 700)" bash -c "[ \"\$(stat -c %a $HOME/.local/state/keel-core/live-history/* | sort -u)\" = 700 ]"
+MT="$(stat -c %Y "$HOME/shared/persona/PERSONA.md")"
+for cmd in "install" "sync" "uninstall" "install" "doctor --fix --yes"; do KEEL_LIVE_DIR="$HOME/shared" keel $cmd --root "$ROOT" >/dev/null 2>&1 || KEEL_LIVE_DIR="$HOME/shared" keel ${cmd%% *} >/dev/null 2>&1; done
+check "after install, sync, uninstall, install again and doctor --fix the persona was not rewritten" test "$(stat -c %Y "$HOME/shared/persona/PERSONA.md")" = "$MT"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

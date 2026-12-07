@@ -296,7 +296,11 @@ func Run(o Options, store backup.Store) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows := w.LiveRows
+	kept, err := keepBeforeWriting(o)
+	if err != nil {
+		return nil, err
+	}
+	rows := append(kept, w.LiveRows...)
 	for _, f := range w.Files {
 		if f.Live {
 			if o.DryRun {
@@ -305,7 +309,8 @@ func Run(o Options, store backup.Store) ([]Row, error) {
 			if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
 				return rows, err
 			}
-			if err := backup.WriteFileAtomic(f.Path, f.Data, 0o644); err != nil {
+			// Only if nothing is there: a file that appeared since we looked is the operator's.
+			if err := backup.WriteFileNew(f.Path, f.Data, 0o644); err != nil && !errors.Is(err, fs.ErrExist) {
 				return rows, err
 			}
 			continue
@@ -471,6 +476,10 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
+	kept, err := keepBeforeWriting(o)
+	if err != nil {
+		return nil, err
+	}
 	// The hub is not generated here: only the paths and values are needed.
 	hub := o.HubPath()
 	var ds []Delivery
@@ -546,7 +555,7 @@ func Uninstall(o Options, store backup.Store) ([]Row, error) {
 		return rows, err
 	}
 	srows, gone, serr := uninstallSkills(o, rec)
-	rows = append(rows, srows...)
+	rows = append(append(kept, rows...), srows...)
 	if !o.DryRun && len(gone) > 0 {
 		if rerr := changeRecord(o.StateDir, nil, gone); serr == nil {
 			serr = rerr
