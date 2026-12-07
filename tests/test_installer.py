@@ -275,6 +275,10 @@ class InstallerTest(unittest.TestCase):
     def copies(self) -> Path:
         return self.home / ".local/state/keel-core/copies"
 
+    def core_import(self) -> str:
+        """The line Claude Code imports for the core: the installed copy, not the clone."""
+        return "@~/" + str((self.copies() / "core-rules.md").relative_to(self.home))
+
     def live(self, name: str, base: Path | None = None) -> Path:
         base = base or self.home / ".config/keel-core"
         return base / ("persona/PERSONA.md" if name == "persona" else "live/FEEDBACK-LEDGER.md")
@@ -288,7 +292,8 @@ class InstallerTest(unittest.TestCase):
         """Core, persona and ledger always-on, plus Context7 and Engram, everywhere."""
         self.install()
         claude = self.read(".claude/CLAUDE.md").splitlines()
-        self.assertIn(f"@{CORE_RULES}", claude)
+        self.assertIn(self.core_import(), claude)
+        self.assertEqual((self.copies() / "core-rules.md").read_text(), CORE_RULES.read_text())
         for name in ("persona", "ledger"):
             pointer = self.copies() / f"{name}-pointer.md"
             self.assertIn("@~/" + str(pointer.relative_to(self.home)), claude)
@@ -425,6 +430,32 @@ class InstallerTest(unittest.TestCase):
         self.install("--uninstall")
         self.assertIn("governance-kit:keel-core-rules:begin", self.read(".pi/agent/AGENTS.md"))
 
+    def test_no_path_of_the_clone_reaches_a_harness(self) -> None:
+        """Harnesses load an installed copy of the core: the clone can move or change freely."""
+        self.install()
+        for target in (".claude/CLAUDE.md", *self.BLOCK_TARGETS):
+            with self.subTest(target=target):
+                self.assertNotIn(str(REPO_ROOT), self.read(target))
+
+    def test_a_stale_core_copy_is_refreshed_on_the_next_run(self) -> None:
+        """The copy is a snapshot of the clone: one more run brings it back in step."""
+        self.install()
+        copy = self.copies() / "core-rules.md"
+        copy.write_text("stale\n")
+        self.install()
+        self.assertEqual(copy.read_text(), CORE_RULES.read_text())
+
+    def test_a_direct_import_of_the_clone_is_reported_and_left_alone(self) -> None:
+        """An import of the clone's CORE_RULES.md is the operator's line, not Keel-core's to remove."""
+        (self.home / ".claude").mkdir()
+        legacy = f"@{CORE_RULES}\n"
+        (self.home / ".claude/CLAUDE.md").write_text(legacy)
+        output = self.install().stdout
+        self.assertIn("imports the clone's CORE_RULES.md directly", output)
+        self.assertTrue(self.read(".claude/CLAUDE.md").startswith(legacy))
+        self.install("--uninstall")
+        self.assertEqual(self.read(".claude/CLAUDE.md"), legacy)
+
     def test_a_legacy_opencode_entry_is_respected(self) -> None:
         """OpenCode 2 still connects a V1 entry, so it counts as present.
 
@@ -445,7 +476,7 @@ class InstallerTest(unittest.TestCase):
         """CLAUDE_CONFIG_DIR moves the rules file, the MCP config and the skills."""
         profile = self.home / ".claude-b"
         self.install(CLAUDE_CONFIG_DIR=str(profile))
-        self.assertIn(f"@{CORE_RULES}", (profile / "CLAUDE.md").read_text().splitlines())
+        self.assertIn(self.core_import(), (profile / "CLAUDE.md").read_text().splitlines())
         self.assertIn("engram", json.loads((profile / ".claude.json").read_text())["mcpServers"])
         self.assertTrue((profile / "skills/ai-governance/SKILL.md").is_file())
         self.assertFalse((self.home / ".claude/CLAUDE.md").exists())
@@ -514,7 +545,7 @@ class InstallerTest(unittest.TestCase):
         self.assertIn(block("keel-ledger-copy", self.copies() / "ledger.md"), codex)
         self.assertIn(block("keel-persona-copy", self.copies() / "persona.md"), self.read(".gemini/config/AGENTS.md"))
         claude = self.read(".claude/CLAUDE.md").splitlines()
-        self.assertIn(f"@{CORE_RULES}", claude)
+        self.assertIn(self.core_import(), claude)
         self.assertIn("@" + str(self.copies() / "ledger-pointer.md").replace(str(self.home), "~", 1), claude)
         before = self.snapshot()
         self.install(**env)

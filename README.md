@@ -62,11 +62,11 @@ The ordered plan to close each gap is `docs/roadmap.md`.
 bash tools/run-guards.sh
 ```
 
-The canonical command, run from the repository root or from anywhere else: the script owns it. `uv` resolves the interpreter from `.python-version`, syncs the environment from `pyproject.toml` and `uv.lock`, and runs the suite: there is no manual activation and no `pip install`. The dependency set is declared and locked, so a test never depends on what happens to be installed on a given machine.
+The canonical command, run from the repository root or from anywhere else: the script owns it. It first runs the Go tests of the installer (`go test ./...`), then the guard suite. `uv` resolves the interpreter from `.python-version`, syncs the environment from `pyproject.toml` and `uv.lock`, and runs the suite: there is no manual activation and no `pip install`. The dependency set is declared and locked, so a test never depends on what happens to be installed on a given machine.
 
 The command is written once, in `tools/run-guards.sh`. The documentation points at that script and the CI runs it, so the three cannot drift apart.
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.11+ (`uv python install 3.14` fetches it when the machine lacks it). These tests are the mechanical guard for the contracts this repository ships: a rule with no guard is a promise, not a check.
+Requires Go (the version in `go.mod`), [uv](https://docs.astral.sh/uv/) and Python 3.11+ (`uv python install 3.14` fetches it when the machine lacks it). These tests are the mechanical guard for the contracts this repository ships: a rule with no guard is a promise, not a check.
 
 ## Quick start
 
@@ -79,7 +79,7 @@ bash installer/install.sh
 
 It installs the always-on set (`CORE_RULES.md`, the persona and the feedback ledger, delivered by the `dev-governance-kit` installer), the skills, the Context7 MCP server and the Engram MCP server (plus the `engram` binary when it is missing) into every harness it detects. It leaves existing servers and rules blocks alone and reports them, backs up every file before changing it, and `--uninstall` removes only what it added. The contract is `installer/README.md`.
 
-Claude Code receives an `@import` of `CORE_RULES.md` in this clone, so moving or deleting the clone breaks that import: re-run the installer from the new location. The persona and the ledger are live files outside the clone, created from the templates when missing and never overwritten.
+Claude Code receives an `@import` of an installed copy of `CORE_RULES.md` (`~/.local/state/keel-core/copies/core-rules.md`), refreshed on every run, so moving, editing or deleting the clone changes nothing a harness loads until the installer runs again. The persona and the ledger are live files outside the clone, created from the templates when missing and never overwritten.
 
 ## License
 

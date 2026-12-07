@@ -1,0 +1,173 @@
+# Keel-core CLI contract (DRAFT 6)
+
+Status: draft for review. Command names, flags, exit codes and paths are proposals. The runtime is decided (Go, `P2.5`); the consumption mechanism for downstream repos is still open there.
+
+## Purpose
+One command installs, checks, updates and removes the Keel-core system in the harnesses an operator already uses. It is guided for a human and scriptable for an AI, over the same plan.
+
+## Architecture: one entry point
+The core is a single file, `~/.config/keel-core/keel-core.md`, in the operator's config directory, outside the repository. Each harness imports that file from its main rules file and nothing else. Every other piece connects to the core, never to the harness.
+
+```
+~/.config/keel-core/                         Windows: C:\Users\<user>\.config\keel-core\
+  keel-core.md            the only file a harness imports
+  persona/PERSONA.md      live: the agent writes it
+  live/FEEDBACK-LEDGER.md live: the agent writes it
+```
+
+- **Source:** `CORE_RULES.md` in the repository. The installer generates `~/.config/keel-core/keel-core.md` from it and appends a short connections section that imports the complements by relative path (@persona/PERSONA.md and @live/FEEDBACK-LEDGER.md, written without backticks because they resolve in the installed directory, not in this repository). Relative paths resolve from the importing file, so they hold on every OS.
+- **Adding a complement** is one line in `~/.config/keel-core/keel-core.md`. No harness file changes again.
+- **One block or import per harness** instead of three: install, update and uninstall touch one thing per harness.
+
+The same relative path on every OS, so the import line is the same everywhere: `@~/.config/keel-core/keel-core.md`. The README and the project documentation state this path and say plainly that how `~` and relative imports behave on Windows is not yet verified.
+
+### How each harness reaches the core
+Each harness keeps its own method; the installer adapts to it and never forces one.
+
+| Harness | Mechanism | Status |
+|---|---|---|
+| Claude Code | `@import` of `~/.config/keel-core/keel-core.md` from the harness's own CLAUDE.md; imports are recursive up to four hops, this needs two | verified, official docs |
+| OpenCode | An entry in the `instructions` list of the harness's opencode.json, which accepts `~/` paths | verified, official docs |
+| Antigravity CLI | `@[label](path)` inside the rules file inlines the target; relative paths resolve from the rule file and `~/` expands | verified, official docs |
+| Codex | No include syntax in the official AGENTS.md guide: flattened block | verified in the guide; absence of an include is read from its silence |
+| Pi | Context files are read verbatim, with no import expansion: flattened block | verified in the installed Pi 1.6.0 source (its resource loader) |
+
+A flattened block is refreshed on every `sync`, because it is a snapshot of `~/.config/keel-core/keel-core.md` and its complements.
+
+### Size limits that shape the core
+- Antigravity truncates a rule file over 24,000 bytes, counted after its includes are expanded, and demotes the largest rules to pointers when the active rules pass 20,000 tokens in total.
+- Codex stops adding AGENTS.md content at 32 KiB in total by default (`project_doc_max_bytes`).
+- The live ledger grows with every entry. The always-on set must stay well under these ceilings, or the ledger must be split into a compact always-on part and a full part read on demand. This is a design constraint, not a detail.
+
+## Principles
+1. The always-on set stays small: only what the operator selects is installed.
+2. One entry point: the core owns its connections.
+3. One plan, two interfaces: the interactive and the non-interactive flows run the same plan.
+4. Read before write: every command that writes has a `--dry-run` that prints the plan and changes nothing.
+5. Back up before write; remove only what this tool added; a second run changes nothing.
+6. Never degrade in silence: a failed step is reported and the exit code says so.
+
+## Commands (proposed)
+
+| Command | Does | Writes |
+|---|---|---|
+| `install` | Builds a plan from the selection, shows it, applies it | yes |
+| `doctor` | Checks the installation; pass, warn or fail with a remedy hint | no |
+| `update` | Checks whether a newer version exists | no |
+| `sync` | Regenerates `~/.config/keel-core/keel-core.md` and the flattened blocks from the current source | yes |
+| `restore` | Lists backups and restores one | yes |
+| `uninstall` | Removes only what was recorded as added | yes |
+
+## Components (selectable)
+
+| Component | Default | Loaded | Reached through |
+|---|---|---|---|
+| `core` | yes | always | `~/.config/keel-core/keel-core.md`, the entry point |
+| `persona` | yes | always | an import line in `~/.config/keel-core/keel-core.md` |
+| `ledger` | yes | always | an import line in `~/.config/keel-core/keel-core.md` |
+| `skills` | yes | on demand | each harness's skills directory; the core's gate routes to them |
+| `engram` | no | MCP server | each harness's MCP config |
+| `context7` | no | MCP server | each harness's MCP config |
+
+Presets (proposed): `minimal` = core, persona, ledger; `standard` = minimal + skills; `full` = standard + engram + context7.
+
+## Two interfaces over one plan
+- **Operator:** interactive. Detects harnesses, asks which components, prints the plan, asks to confirm.
+- **AI:** non-interactive. `--component`, `--harness` and `--yes` replace every question; `--json` prints the plan and the result as data. It never prompts, and without `--yes` it applies nothing.
+- **Plan:** a list of steps, each with harness, component, action (`add`, `update`, `keep`, `remove`), target path and status.
+- **Exit codes (proposed):** 0 done; 1 a step failed; 2 usage error; 3 plan not applied because confirmation is missing.
+
+## doctor
+Read-only by default. With `--fix` it repairs what the tool owns.
+
+Checks: harness detected; each harness imports `~/.config/keel-core/keel-core.md` and nothing else of Keel-core; `~/.config/keel-core/keel-core.md` equals what the current source would generate; every file it imports exists; live files exist; flattened blocks equal their source; MCP servers registered; Engram reachable; backups present. 
+
+`doctor --fix` shows the repair plan first and asks for confirmation (`--yes` for an AI), backs up every file before changing it and records what it did. It repairs only what Keel-core owns:
+
+| Problem | Repair |
+|---|---|
+| `~/.config/keel-core/keel-core.md` missing or different from what the source generates | Regenerate it |
+| A flattened block missing or stale | Regenerate it |
+| The import line Keel-core added is gone | Add it back |
+| A live file missing | Create it from the template; never overwrite an existing one |
+| An MCP server Keel-core registered is gone | Register it again |
+
+It never edits a line the operator wrote, and it never deletes a live file. When the cause is outside what the tool owns (a duplicate import written by hand, a missing harness CLI), it names the exact line or command and stops.
+
+## Update path
+`update` compares the installed version with the available one and reports. `sync` regenerates `~/.config/keel-core/keel-core.md` and the blocks; `doctor` flags any copy that differs from its source. How a new version is fetched and verified depends on `P2.5`.
+
+## Memory model (proposal, inspired by OpenClaw's documented design; not tested here)
+The core stays small and what grows lives around it, in tiers. Nothing moves from a lower tier to the curated core without passing a gate.
+
+| Tier | Keel-core surface | Written by | Reaches the model |
+|---|---|---|---|
+| Instructions | `~/.config/keel-core/keel-core.md` | Human only | Always |
+| Curated core | Persona directives and the compact ledger | Operator request, or a gated consolidation | At session start, within a budget |
+| Episodic | Engram: the full entries with their incidents | The agent while working | Only when searched; never at start |
+| Review | A consolidation report for the operator | The consolidation | Never; for human reading |
+
+Rules (proposed):
+1. **No hidden state.** Every tier that is the fallback stays a plain file the operator can read and edit; Engram is the searchable history, not the only copy of a rule.
+2. **Directives replace in place.** A changed preference rewrites its directive, with date and status (`active` or `superseded`); it never appends a contradicting line. Dated history lives in the episodic tier.
+3. **The write path is the security boundary.** Each curated entry records where it came from, in a field written by code and not parsed from the text. Content of unknown origin can be stored and searched, but cannot enter the curated core or be injected automatically.
+4. **Budget with visible truncation.** The curated core has a size ceiling. When it is exceeded, the injected copy is truncated and the file on disk stays intact, and `doctor` reports raw size against injected size.
+5. **Failures never block a reply.** If Engram or the consolidation is down, recall degrades; the session continues with the files.
+6. **Fixed rules, model judgment inside them.** Thresholds, eligibility and lifecycle are deterministic code; the model is used only where language judgment is needed.
+
+Consolidation with gates (a background pass that proposes promotions from the episodic tier to the curated core, with a review report) is deferred: it is a later step, not part of the first version.
+
+Open: whether the ledger stays append-only or becomes replace-in-place for standing rules, with its history kept in the episodic tier. OpenClaw argues an append-only list of preferences makes models answer from stale values; this contradicts the ledger's current append-only rule and is the operator's decision.
+
+## Agents (proposal)
+Four roles. Only the one that talks to the operator has a voice; the other three are neutral and craft-only.
+
+| Agent | Voice | Permissions |
+|---|---|---|
+| Companion (orchestrator) | Editable and adaptable | All, under the core rules |
+| Searcher | None | Read-only |
+| Executor | None | Write, only on an approved plan; stops and returns to the companion when the plan does not cover something |
+| Adversarial judge | None | Read-only; sees the diff and the acceptance criterion, never the executor's reasoning |
+
+Design rules:
+1. **Voice and judgment are separate.** Voice (tone, humor, nickname, closeness) is editable and may change a lot. Judgment (rigor, pushback, core rules, evidence) does not change with the voice. Adapting to the operator changes how it is said, never what is concluded.
+2. **Two learning layers.** What the operator writes in the base voice is always respected. What the agent infers from the operator's treatment goes to a dated, evidenced Evolution section the operator can delete: visible and reversible, never a silent drift.
+3. **Voice stays in the companion.** The three craft agents, code and documents stay neutral (core rule 9).
+4. **Proactive, not autonomous.** The companion may anticipate, suggest and warn; it never acts beyond what the operator authorized (core rule 8).
+5. **Delegate by cost.** The companion works inline by default and delegates only when the context cost justifies it.
+6. **Small files.** One file per agent, under ~150 words; shared behavior (no further delegation, output format) lives in the core.
+7. **Model tier per role** (searcher cheap, executor mid, judge strongest), set per harness.
+
+Loading per harness: native sub-agent files where the harness has them (Claude Code, OpenCode); elsewhere the roles are instructions in the core. Support in Codex, Pi and Antigravity is unverified.
+
+Reference: gentle-ai keeps the persona only in its orchestrator, delegates inline by default, and runs two blind read-only judges plus a fix agent (about 5,700 words across its review agents). This design drops the second judge and the fix agent: a rejection goes back to the executor through the companion.
+
+## Skeleton status (P2.16)
+What exists, so this contract does not read as more than it is. Go module at the repository root; command name `keel` is provisional.
+- `keel doctor`: reads the manifests in `components/` and checks that every source they name is a file under the root. Read-only. Exit 0 healthy, 1 a blocking finding, 2 usage. Each finding carries a typed remedy; today every remedy is `manual`, because no repair exists yet.
+- `keel plan`: builds a plan without asking (`--component`, `--set ID.OPTION=VALUE`), validated against the manifests; required components are always included; nothing is guessed.
+- `keel tui`: Bubble Tea v2 (the module charm.land/bubbletea/v2, not the v1 path). Pick components, set options, confirm; writes the same plan `keel plan` would build for the same choices (a test checks the equality). Exit 3 when the operator leaves without confirming; without a terminal it refuses and points at `keel plan`.
+- Manifests in `components/`: strict JSON (unknown fields rejected), the id must equal the file name, sources must be clean relative paths. A bad manifest is reported by `doctor` and never hides the good ones.
+- Not implemented: `install`, `restore`, `update`, `doctor --fix`, harness detection, the configuration of the voice reaching the live persona file, release checksums. The shell installer is still the only one that changes a harness.
+- Tests: `go test ./...`, which `tools/run-guards.sh` runs before the Python guards; the CI installs Go from `go.mod` and runs that script.
+
+## Rollback
+Backups before every write (exists today). `restore --list | latest | <id>`. A failed install undoes the steps that succeeded, in reverse order. Documented limits: no locking, so an edit made during a run can be overwritten; a restore as a whole is not atomic.
+
+## Migration from the current installer
+The migration is assisted, not done by the installer. The installer only reports a `note` when a harness file still has the three separate entries (the core, the persona pointer, the ledger pointer): they are the operator's lines. While they stay beside the new import, the same content reaches the model twice: the old core import and `~/.config/keel-core/keel-core.md` carry the same text from two different files, and the persona and the ledger arrive once through the old pointers and once through `~/.config/keel-core/keel-core.md`. That doubles the always-on tokens and repeats every rule.
+
+The model removes the old, redundant entries, with the operator's confirmation, and then runs `doctor` to confirm that each harness imports `~/.config/keel-core/keel-core.md` and nothing else of Keel-core. `doctor` names the lines; it does not remove them.
+
+## Out of scope
+Downstream consumption (`P2.6`).
+
+## Open decisions
+- Decided by the operator on 2026-12-06 (`P2.5`): the installer is a Go binary, the TUI uses Bubble Tea, releases are one binary per platform with checksums. Open: how downstream repos consume the core, and whether Node stays only for the pinned `dev-governance-kit` or the installer delivers the rules itself.
+- Name of the command.
+- Where the installation state is recorded.
+- Whether `~` and relative imports behave on Windows as on Linux; until verified, the documentation says so.
+- How the ledger stays under the size limits as it grows.
+- Whether the live files keep their current location when `KEEL_LIVE_DIR` points elsewhere.
+- Agent loading in harnesses without native sub-agents (Codex, Pi, Antigravity): verify before committing to a format.
+- Whether the companion's Evolution section lives in the persona file or in the ledger.

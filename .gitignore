@@ -35,3 +35,7 @@ evidence/
 
 # Python toolchain (uv)
 .venv/
+
+# Go build output
+/keel
+/keel.exe

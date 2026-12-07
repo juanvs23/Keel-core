@@ -1,0 +1,8 @@
+{
+  "id": "ai-governance",
+  "name": "AI governance skill",
+  "description": "The sixteen development rules, loaded on demand when the work is in a code repository.",
+  "kind": "skill",
+  "harnesses": ["claude-code", "codex", "opencode", "pi", "antigravity"],
+  "sources": ["skills/ai-governance/SKILL.md", "skills/ai-governance/development-rules.md"]
+}
