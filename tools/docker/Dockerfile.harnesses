@@ -15,6 +15,9 @@ RUN chmod 0755 /usr/local/bin/scenario-harnesses.sh
 # --- OpenCode (npm package named by its current documentation) ---
 RUN npm install -g @opencode/cli
 
+# --- Claude Code (npm package named by its current documentation) ---
+RUN npm install -g @anthropic-ai/claude-code
+
 COPY tools/docker/warm-opencode.sh /usr/local/bin/warm-opencode.sh
 RUN chmod 0755 /usr/local/bin/warm-opencode.sh
 

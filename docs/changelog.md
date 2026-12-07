@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-07 - Claude Code in the bench
+- The real Claude Code 2.1.337 (npm `@anthropic-ai/claude-code`, as its documentation says) runs `claude -p` against the fake endpoint, which now also speaks the Anthropic Messages API (`/v1/messages`, streaming and not). No account; the bench runs with no network. The request carries the core, the persona (through the `@` line inside the hub: nested includes are followed, as the specification said), the ledger and the operator's own CLAUDE.md text. Run without an install, the same command shows no core and still the operator's text, so the check can fail
+- No defect found in the installer by this step; 11 checks now in the harness bench
+
 ## 2026-12-07 - OpenCode does not follow includes: found by running the real program
 - Method: the real OpenCode 2.4.5 (installed from npm, `@opencode/cli`, the package its current documentation names) in a throwaway container, with a fake model endpoint that records every request it receives, so no account is needed. `opencode debug paths` confirmed its config directory is the one the installer uses, and `opencode debug config` showed it reads the `instructions` entry the installer writes
 - Finding: the request carried the core (the hub is loaded) and the literal text `@persona/PERSONA.md`, but not the persona. OpenCode loads the files its `instructions` list names and does not expand the `@` lines inside them, so with a single entry the persona and the ledger never reached OpenCode. The documentation does not say that includes are followed, and the file-level tests could not see it

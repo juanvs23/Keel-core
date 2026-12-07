@@ -10,6 +10,22 @@ http.createServer((req, res) => {
   req.on("data", d => body += d);
   req.on("end", () => {
     fs.appendFileSync(log, JSON.stringify({ url: req.url, method: req.method, body }) + "\n");
+    // Anthropic Messages API, for Claude Code.
+    if (req.url.startsWith("/v1/messages/count_tokens")) { res.setHeader("content-type","application/json"); return res.end(JSON.stringify({input_tokens:1})); }
+    if (req.url.startsWith("/v1/messages")) {
+      let wantStream = false; try { wantStream = JSON.parse(body).stream === true; } catch {}
+      const msg = {id:"msg_1",type:"message",role:"assistant",model:"m",content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:1,output_tokens:1}};
+      if (!wantStream) { res.setHeader("content-type","application/json"); return res.end(JSON.stringify({...msg,content:[{type:"text",text:"ok"}],stop_reason:"end_turn"})); }
+      res.writeHead(200, {"content-type":"text/event-stream"});
+      const ev = (t, d) => res.write(`event: ${t}\ndata: ${JSON.stringify({type:t,...d})}\n\n`);
+      ev("message_start", {message: msg});
+      ev("content_block_start", {index:0, content_block:{type:"text",text:""}});
+      ev("content_block_delta", {index:0, delta:{type:"text_delta",text:"ok"}});
+      ev("content_block_stop", {index:0});
+      ev("message_delta", {delta:{stop_reason:"end_turn",stop_sequence:null}, usage:{output_tokens:1}});
+      ev("message_stop", {});
+      return res.end();
+    }
     if (req.url.includes("/models")) { res.setHeader("content-type","application/json"); return res.end(JSON.stringify({data:[{id:"m",object:"model"}]})); }
     let stream = true; try { stream = JSON.parse(body).stream !== false; } catch {}
     if (stream) {

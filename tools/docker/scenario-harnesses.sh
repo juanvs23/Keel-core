@@ -40,5 +40,17 @@ mock; (cd "$HOME/work" && timeout 90 opencode run "say hi" >/dev/null 2>&1); unm
 check "control: with only the hub listed, the core arrives" test "$(sent "$CORE")" -ge 1
 check "control: ...and the persona does not (OpenCode follows no includes)" test "$(sent "$PERSONA")" = 0
 
+sc "Claude Code $(claude --version 2>/dev/null)"
+reset; mkdir -p "$HOME/.claude"; printf 'OPERATOR_TEXT_55d1\n' > "$HOME/.claude/CLAUDE.md"
+keel install --root "$ROOT" >/dev/null 2>&1; mark
+mock
+(cd "$HOME/work" && ANTHROPIC_BASE_URL=http://127.0.0.1:9999 ANTHROPIC_AUTH_TOKEN=fake CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1 timeout 120 claude -p "say hi" >/dev/null 2>&1)
+unmock
+check "the request reached the endpoint" test "$(sent '/v1/messages')" -ge 1
+check "the core reaches the model (the import of the hub is followed)" test "$(sent "$CORE")" -ge 1
+check "the persona reaches the model (the include inside the hub is followed)" test "$(sent "$PERSONA")" -ge 1
+check "the ledger reaches the model" test "$(sent "$LEDGER")" -ge 1
+check "the operator's own CLAUDE.md text still arrives" test "$(sent 'OPERATOR_TEXT_55d1')" -ge 1
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]
