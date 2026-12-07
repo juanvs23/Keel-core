@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 - Backup package tested, and `keel restore` (P2.12)
+- internal/backup/backup_test.go: 16 tests written against the contract: round trip with modes, a file the operation created is removed, a restore can be undone, a tampered or missing copy is refused before anything changes (and creates no snapshot), an incomplete directory is a problem and never a backup, order newest first, path traversal refused, symlinks keep their link, preview changes nothing, `Apply` undoes a failed operation and keeps the snapshot on success
+- Mutations: no hash check, no removal of created files, no snapshot before a restore and no undo in `Apply` each fail a test. Two of my first mutations were invalid (one did not compile, one changed only the message) and were redone. The path-traversal guard has two independent layers (the id must equal its base name, and a snapshot must name itself), so removing one alone is not detected; that is defence in depth, not a gap
+- cmd/keel/main.go: `keel restore (--list | latest | ID) [--state-dir] [--dry-run] [--json]`, exit 0/1/2; tests in cmd/keel/main_test.go cover list, latest, id, dry run, JSON, a missing or unknown backup, bad usage and a tampered backup
+- Not done: no install calls `internal/backup` yet, so nothing creates backups through it; the doctor check of the backups; `doctor --fix`. `P2.12` stays Planned until a failed install is undone through `Apply`
+
 ## 2026-12-06 - Backup package started, and gentle-ai described as an inspiration (P2.12)
 - internal/backup/backup.go: snapshot, list, verify, preview, restore and apply (undo a failed operation) over a central store. Written and vetted, **not tested** and not connected to a `keel restore` command; the work stopped there at the operator's request. docs/cli-contract.md says so
 - docs/context.md: Keel-core is inspired by gentle-ai and is not part of it (it said it replaced it). AGENTS.md: the convention about `gentle-ai-*` skills is removed, since no such skill exists in this repository
