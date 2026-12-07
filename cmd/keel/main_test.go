@@ -30,7 +30,7 @@ func TestNoCommandIsAUsageError(t *testing.T) {
 }
 
 func TestDoctorOnTheRepositoryIsHealthy(t *testing.T) {
-	code, out, _ := exec(t, "doctor", "--root", repo)
+	code, out, _ := exec(t, "doctor", "--root", repo, "--state-dir", t.TempDir())
 	if code != exitOK || !strings.Contains(out, "no findings") {
 		t.Fatalf("exit %d: %s", code, out)
 	}
@@ -41,7 +41,7 @@ func TestDoctorFailsOnAMissingSourceAndSaysItAsJSON(t *testing.T) {
 	if err := os.CopyFS(filepath.Join(root, "components"), os.DirFS(filepath.Join(repo, "components"))); err != nil {
 		t.Fatal(err)
 	}
-	code, out, _ := exec(t, "doctor", "--root", root, "--json")
+	code, out, _ := exec(t, "doctor", "--root", root, "--json", "--state-dir", t.TempDir())
 	if code != exitFailed {
 		t.Fatalf("exit %d", code)
 	}
@@ -151,5 +151,16 @@ func TestRestoreFailuresAndUsage(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(file); string(b) != "new" {
 		t.Fatal("a refused restore must not touch the file")
+	}
+}
+
+func TestDoctorWarnsAboutADamagedBackupWithoutFailing(t *testing.T) {
+	state, _, id := restoreFixture(t)
+	if err := os.WriteFile(filepath.Join(state, "backups", id, "000.blob"), []byte("evil"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := exec(t, "doctor", "--root", repo, "--state-dir", state)
+	if code != exitOK || !strings.Contains(out, "backup-verified") {
+		t.Fatalf("exit %d: %s", code, out)
 	}
 }
