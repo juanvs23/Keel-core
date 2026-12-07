@@ -164,3 +164,17 @@ func TestDoctorWarnsAboutADamagedBackupWithoutFailing(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 }
+
+func TestHarnessesListsAllFiveAndNeverFails(t *testing.T) {
+	code, out, _ := exec(t, "harnesses", "--json")
+	var infos []struct {
+		ID       string
+		Detected bool
+	}
+	if code != exitOK || json.Unmarshal([]byte(out), &infos) != nil || len(infos) != 5 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if code, _, _ := exec(t, "harnesses", "extra"); code != exitUsage {
+		t.Fatalf("want usage, got %d", code)
+	}
+}

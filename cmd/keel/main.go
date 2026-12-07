@@ -17,6 +17,7 @@ import (
 
 	"github.com/juanvs23/Keel-core/internal/backup"
 	"github.com/juanvs23/Keel-core/internal/doctor"
+	"github.com/juanvs23/Keel-core/internal/harness"
 	"github.com/juanvs23/Keel-core/internal/manifest"
 	"github.com/juanvs23/Keel-core/internal/plan"
 	"github.com/juanvs23/Keel-core/internal/tui"
@@ -36,6 +37,7 @@ Usage:
   keel doctor [--root DIR] [--components DIR] [--state-dir DIR] [--json]
   keel plan   [--root DIR] [--components DIR] [--component ID]... [--set ID.OPTION=VALUE]... [--out FILE]
   keel tui    [--root DIR] [--components DIR] [--out FILE]
+  keel harnesses [--json]
   keel restore (--list | latest | ID) [--state-dir DIR] [--dry-run] [--json]
 
 doctor reads and reports; it changes nothing.
@@ -78,6 +80,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runPlan(args[1:], stdout, stderr)
 	case "tui":
 		return runTUI(args[1:], stdout, stderr)
+	case "harnesses":
+		return runHarnesses(args[1:], stdout, stderr, harness.System)
 	case "restore":
 		return runRestore(args[1:], stdout, stderr)
 	case "-h", "--help", "help":
@@ -214,6 +218,32 @@ func runTUI(args []string, stdout, stderr io.Writer) int {
 		return exitNotSaved
 	}
 	return emit(p, *out, stdout, stderr)
+}
+
+func runHarnesses(args []string, stdout, stderr io.Writer, system func() (harness.Env, error)) int {
+	fs := newFlags("harnesses", stderr)
+	asJSON := fs.Bool("json", false, "print the result as JSON")
+	if fs.Parse(args) != nil || fs.NArg() != 0 {
+		return exitUsage
+	}
+	env, err := system()
+	if err != nil {
+		fmt.Fprintf(stderr, "keel: %v\n", err)
+		return exitFailed
+	}
+	infos := harness.Detect(env)
+	if *asJSON {
+		writeJSON(stdout, infos)
+		return exitOK
+	}
+	for _, i := range infos {
+		state := "not found"
+		if i.Detected {
+			state = "detected (" + i.Why + ")"
+		}
+		fmt.Fprintf(stdout, "%-12s %s\n  rules: %s\n  mcp:   %s\n", i.ID, state, i.Rules, i.MCP)
+	}
+	return exitOK
 }
 
 func runRestore(args []string, stdout, stderr io.Writer) int {
