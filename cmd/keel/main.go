@@ -40,9 +40,9 @@ Usage:
   keel plan   [--root DIR] [--components DIR] [--component ID]... [--set ID.OPTION=VALUE]... [--out FILE]
   keel tui    [--root DIR] [--components DIR] [--out FILE]
   keel harnesses [--json]
-  keel install [--root DIR] [--components DIR] [--component ID]... [--only HARNESS,...] [--dry-run] [--state-dir DIR] [--live-dir DIR] [--json]
+  keel install [--root DIR] [--components DIR] [--component ID]... [--only HARNESS,...] [--dry-run] [--state-dir DIR] [--live-dir DIR] [--new-live] [--json]
   keel uninstall [same flags as install]
-  keel sync [--only HARNESS,...] [--dry-run] [--state-dir DIR] [--live-dir DIR] [--json]
+  keel sync [--only HARNESS,...] [--dry-run] [--state-dir DIR] [--live-dir DIR] [--new-live] [--json]
   keel restore (--list | latest | ID) [--state-dir DIR] [--dry-run] [--json]
 
 doctor reads and reports; it changes nothing.
@@ -380,6 +380,7 @@ func prepare(name string, args []string, stderr io.Writer, system func() (harnes
 	dry := fs.Bool("dry-run", false, "say what would change and change nothing")
 	stateDir := fs.String("state-dir", "", "state directory (default as for restore)")
 	liveDir := fs.String("live-dir", "", "where the live persona and ledger are (default KEEL_LIVE_DIR, else ~/.config/keel-core)")
+	newLive := fs.Bool("new-live", false, "create a live persona or ledger from its template even if the earlier install read one with content elsewhere")
 	asJSON := fs.Bool("json", false, "print the result as JSON")
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
 		return job{}, false, exitUsage
@@ -443,7 +444,7 @@ func prepare(name string, args []string, stderr io.Writer, system func() (harnes
 	}
 	return job{
 		opts: install.Options{
-			Root: c.absRoot(), Components: chosen, Harnesses: hs, LiveDir: live, StateDir: state, Home: env.Home, DryRun: *dry,
+			Root: c.absRoot(), Components: chosen, Harnesses: hs, LiveDir: live, StateDir: state, Home: env.Home, DryRun: *dry, NewLive: *newLive,
 		},
 		store: backup.Open(state),
 		json:  *asJSON,
