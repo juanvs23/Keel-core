@@ -73,6 +73,16 @@ func (c *common) bind(fs *flag.FlagSet) {
 	fs.StringVar(&c.components, "components", "", "directory of manifests (default ROOT/components)")
 }
 
+// absRoot is the repository root as an absolute path. The default is ".", and a
+// relative root never equals the absolute path an import line names, so every
+// comparison against a harness file needs the absolute one.
+func (c *common) absRoot() string {
+	if r, err := filepath.Abs(c.root); err == nil {
+		return r
+	}
+	return c.root
+}
+
 func (c *common) dir() string {
 	if c.components != "" {
 		return c.components
@@ -260,7 +270,7 @@ func installOptions(c common, stateDir, liveDir string, system func() (harness.E
 			hs = append(hs, h)
 		}
 	}
-	return install.Options{Root: c.root, Components: res.Components, Harnesses: hs, LiveDir: liveDir, StateDir: stateDir, Home: env.Home}, len(hs) > 0
+	return install.Options{Root: c.absRoot(), Components: res.Components, Harnesses: hs, LiveDir: liveDir, StateDir: stateDir, Home: env.Home}, len(hs) > 0
 }
 
 // installationFindings checks what the installer left in the detected
@@ -433,7 +443,7 @@ func prepare(name string, args []string, stderr io.Writer, system func() (harnes
 	}
 	return job{
 		opts: install.Options{
-			Root: c.root, Components: chosen, Harnesses: hs, LiveDir: live, StateDir: state, Home: env.Home, DryRun: *dry,
+			Root: c.absRoot(), Components: chosen, Harnesses: hs, LiveDir: live, StateDir: state, Home: env.Home, DryRun: *dry,
 		},
 		store: backup.Open(state),
 		json:  *asJSON,

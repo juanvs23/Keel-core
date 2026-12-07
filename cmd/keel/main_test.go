@@ -355,7 +355,8 @@ func TestDoctorFixLeavesWhatItCannotRepair(t *testing.T) {
 	claude := filepath.Join(home, ".claude", "CLAUDE.md")
 	b, _ := os.ReadFile(claude)
 	// A direct import of the repository: the remedy is manual, so --fix must not touch it.
-	direct := append(b, []byte("@"+filepath.Join(repo, "CORE_RULES.md")+"\n")...)
+	absRepo, _ := filepath.Abs(repo)
+	direct := append(b, []byte("@"+filepath.Join(absRepo, "CORE_RULES.md")+"\n")...)
 	os.WriteFile(claude, direct, 0o600)
 	o.Reset()
 	code := runDoctor([]string{"--root", repo, "--state-dir", state, "--live-dir", live, "--fix", "--yes"}, &o, &e, sys)
@@ -446,5 +447,27 @@ func TestSyncRefreshesTheCopiesWithoutTheRepository(t *testing.T) {
 	e.Reset()
 	if code := runSync([]string{"--state-dir", state, "--live-dir", t.TempDir()}, &o, &e, sys); code != exitFailed || !strings.Contains(e.String(), "keel install") {
 		t.Fatalf("with no hub, sync fails and says what to do: %d %s", code, e.String())
+	}
+}
+
+func TestDoctorFindsADirectImportOfTheRepositoryWhateverTheRootIsWrittenAs(t *testing.T) {
+	// The default root is "." and a relative path never equals the absolute one an
+	// import line names; found on a real machine, where tests with absolute roots had passed.
+	home, state, sys := installEnv(t)
+	abs, err := filepath.Abs(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claude := filepath.Join(home, ".claude", "CLAUDE.md")
+	if err := os.WriteFile(claude, []byte("@"+filepath.Join(abs, "CORE_RULES.md")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var o, e bytes.Buffer
+	for _, root := range []string{repo, abs, repo + string(filepath.Separator)} {
+		o.Reset()
+		runDoctor([]string{"--root", root, "--state-dir", state}, &o, &e, sys)
+		if !strings.Contains(o.String(), "duplicate-entry") {
+			t.Errorf("--root %q: the direct import was not reported:\n%s", root, o.String())
+		}
 	}
 }
