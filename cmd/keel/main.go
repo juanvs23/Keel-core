@@ -15,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 
+	"github.com/juanvs23/Keel-core/internal/backup"
 	"github.com/juanvs23/Keel-core/internal/doctor"
 	"github.com/juanvs23/Keel-core/internal/manifest"
 	"github.com/juanvs23/Keel-core/internal/plan"
@@ -35,8 +36,11 @@ Usage:
   keel doctor [--root DIR] [--components DIR] [--json]
   keel plan   [--root DIR] [--components DIR] [--component ID]... [--set ID.OPTION=VALUE]... [--out FILE]
   keel tui    [--root DIR] [--components DIR] [--out FILE]
+  keel restore (--list | latest | ID) [--state-dir DIR] [--dry-run] [--json]
 
 doctor reads and reports; it changes nothing.
+restore --list and --dry-run change nothing; restore latest or ID puts the files of a backup back
+(after saving the current state, so the restore can itself be undone).
 plan builds a plan without asking anything. tui builds the same plan interactively.
 Neither applies it: installing is not implemented yet.
 `
@@ -74,6 +78,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runPlan(args[1:], stdout, stderr)
 	case "tui":
 		return runTUI(args[1:], stdout, stderr)
+	case "restore":
+		return runRestore(args[1:], stdout, stderr)
 	case "-h", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return exitOK
@@ -200,6 +206,104 @@ func runTUI(args []string, stdout, stderr io.Writer) int {
 		return exitNotSaved
 	}
 	return emit(p, *out, stdout, stderr)
+}
+
+func runRestore(args []string, stdout, stderr io.Writer) int {
+	fs := newFlags("restore", stderr)
+	stateDir := fs.String("state-dir", "", "state directory (default KEEL_STATE_DIR, else the platform default)")
+	list := fs.Bool("list", false, "list the backups, newest first")
+	dry := fs.Bool("dry-run", false, "say what would change and change nothing")
+	asJSON := fs.Bool("json", false, "print the result as JSON")
+	// flags may follow the target: keel restore latest --dry-run
+	var target []string
+	rest := args
+	for {
+		if err := fs.Parse(rest); err != nil {
+			return exitUsage
+		}
+		if fs.NArg() == 0 {
+			break
+		}
+		target = append(target, fs.Arg(0))
+		rest = fs.Args()[1:]
+	}
+	if *list && len(target) > 0 || !*list && len(target) != 1 {
+		fmt.Fprintln(stderr, "keel: restore takes --list, or exactly one of: latest, a backup ID")
+		return exitUsage
+	}
+	dir := *stateDir
+	if dir == "" {
+		d, err := backup.DefaultStateDir()
+		if err != nil {
+			fmt.Fprintf(stderr, "keel: %v\n", err)
+			return exitFailed
+		}
+		dir = d
+	}
+	store := backup.Open(dir)
+
+	if *list {
+		snaps, bad := store.List()
+		for _, b := range bad {
+			fmt.Fprintf(stderr, "keel: ignored incomplete or damaged backup %s: %v\n", b.ID, b.Err)
+		}
+		if *asJSON {
+			if snaps == nil {
+				snaps = []backup.Snapshot{}
+			}
+			writeJSON(stdout, snaps)
+			return exitOK
+		}
+		if len(snaps) == 0 {
+			fmt.Fprintln(stdout, "no backups")
+		}
+		for _, sn := range snaps {
+			fmt.Fprintf(stdout, "%s  %d files  %s\n", sn.ID, len(sn.Entries), sn.Reason)
+		}
+		return exitOK
+	}
+
+	id := target[0]
+	if id == "latest" {
+		sn, err := store.Latest()
+		if err != nil {
+			fmt.Fprintf(stderr, "keel: %v\n", err)
+			return exitFailed
+		}
+		id = sn.ID
+	}
+	var res backup.Result
+	var err error
+	if *dry {
+		res, err = store.Preview(id)
+	} else {
+		res, err = store.Restore(id)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "keel: %v\n", err)
+		if res.Before != "" {
+			fmt.Fprintf(stderr, "keel: the state before this restore is in backup %s\n", res.Before)
+		}
+		return exitFailed
+	}
+	if *asJSON {
+		writeJSON(stdout, res)
+		return exitOK
+	}
+	verb := "restored"
+	if *dry {
+		verb = "would be"
+	}
+	fmt.Fprintf(stdout, "backup %s\n", res.ID)
+	for _, a := range res.Actions {
+		fmt.Fprintf(stdout, "  %s: %s\n", a.Path, a.Op)
+	}
+	if !*dry {
+		fmt.Fprintf(stdout, "%s; the state before is in backup %s (keel restore %s undoes this)\n", verb, res.Before, res.Before)
+	} else {
+		fmt.Fprintf(stdout, "dry run: nothing %s changed\n", verb)
+	}
+	return exitOK
 }
 
 func emit(p plan.Plan, out string, stdout, stderr io.Writer) int {

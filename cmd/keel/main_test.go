@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/juanvs23/Keel-core/internal/backup"
 )
 
 var repo = filepath.Join("..", "..")
@@ -72,5 +74,82 @@ func TestTUIWithoutATerminalSaysSo(t *testing.T) {
 	code, _, errOut := exec(t, "tui", "--root", repo)
 	if code != exitUsage || !strings.Contains(errOut, "needs a terminal") {
 		t.Fatalf("exit %d: %s", code, errOut)
+	}
+}
+
+func restoreFixture(t *testing.T) (state, file string, id string) {
+	t.Helper()
+	state = t.TempDir()
+	file = filepath.Join(t.TempDir(), "AGENTS.md")
+	if err := os.WriteFile(file, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := backup.Open(state).Take("test", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return state, file, snap.ID
+}
+
+func TestRestoreListAndLatestAndDryRun(t *testing.T) {
+	state, file, id := restoreFixture(t)
+	code, out, _ := exec(t, "restore", "--list", "--state-dir", state)
+	if code != exitOK || !strings.Contains(out, id) {
+		t.Fatalf("list: exit %d: %s", code, out)
+	}
+	code, out, _ = exec(t, "restore", "latest", "--dry-run", "--state-dir", state)
+	if code != exitOK || !strings.Contains(out, ": restore") {
+		t.Fatalf("dry run: exit %d: %s", code, out)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "new" {
+		t.Fatal("dry run must change nothing")
+	}
+	code, out, _ = exec(t, "restore", "latest", "--state-dir", state)
+	if code != exitOK {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "old" {
+		t.Fatalf("not restored: %q", b)
+	}
+}
+
+func TestRestoreByIDAndJSON(t *testing.T) {
+	state, file, id := restoreFixture(t)
+	code, out, _ := exec(t, "restore", id, "--json", "--state-dir", state)
+	var res backup.Result
+	if code != exitOK || json.Unmarshal([]byte(out), &res) != nil || res.ID != id || res.Before == "" {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "old" {
+		t.Fatal("not restored")
+	}
+}
+
+func TestRestoreFailuresAndUsage(t *testing.T) {
+	state, file, id := restoreFixture(t)
+	if code, _, _ := exec(t, "restore", "latest", "--state-dir", t.TempDir()); code != exitFailed {
+		t.Errorf("no backups must fail, got %d", code)
+	}
+	if code, _, _ := exec(t, "restore", "no-such-id", "--state-dir", state); code != exitFailed {
+		t.Errorf("unknown id must fail, got %d", code)
+	}
+	for _, bad := range [][]string{{"restore"}, {"restore", "a", "b"}, {"restore", "--list", "latest"}} {
+		if code, _, _ := exec(t, append(bad, "--state-dir", state)...); code != exitUsage {
+			t.Errorf("%v: want usage, got %d", bad, code)
+		}
+	}
+	// A tampered backup is refused and the file keeps its current content.
+	blob := filepath.Join(state, "backups", id, "000.blob")
+	if err := os.WriteFile(blob, []byte("evil"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, e := exec(t, "restore", id, "--state-dir", state); code != exitFailed || !strings.Contains(e, "hash") {
+		t.Errorf("tampered backup: exit %d: %s", code, e)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "new" {
+		t.Fatal("a refused restore must not touch the file")
 	}
 }
